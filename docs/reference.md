@@ -116,6 +116,7 @@ agyr rename <old> <new>       # rename a slot (login, cooldown, and quota snapsh
 agyr del <name>               # permanently delete slot <name> (alias: rm; removes token, state, and active login if matching)
 agyr swapui <n1> <n2>         # swap UI display order of two accounts in agyr list without affecting agyr next rotation
 agyr swapui --reset           # restore default weekly reset display order in agyr list
+agyr sort [--lock]            # sort agyr list by weekly reset ascending (--lock: unlocked first, locked below)
 agyr test [-w] [name...]      # send "Hi" to every account to start its 5-hour window (spends real quota; see below)
 agyr forget                   # drop current local login to sign in to another account; refuses if unsaved (-f to force)
 agyr                          # start agy with the selected account (replaces bare `agy`); agyr -c, agyr -p "..." also work
@@ -211,14 +212,16 @@ agyr locked [<name>]      # query locked slots without taking locks or writing s
 
 When an account's quota is shared with another tool or product, locking it ensures it will never be chosen by automatic rotation (`agyr next`, `agyr rotate`, and `agy-run`). If `agy-run` starts while the active account is locked, it automatically rotates to a ready account first before running agy. A locked account remains usable by hand (`agyr use <name>`), and `agyr list` continues to measure and display its quota.
 
-## Customizing display order (`agyr swapui`)
+## Customizing display order (`agyr swapui`, `agyr sort`)
 
 ```bash
 agyr swapui <name1> <name2>    # swap UI display positions of two accounts in agyr list
 agyr swapui --reset            # reset display order to default (weekly limit reset order)
+agyr sort                      # sort agyr list by weekly reset time ascending (clears swapui order)
+agyr sort --lock               # sort agyr list with unlocked accounts first, locked below (by weekly reset ascending)
 ```
 
-Customizes the row order in `agyr list` without affecting account rotation (`agyr next`). Rotation strictly follows weekly reset time regardless of UI ordering.
+Customizes the row order in `agyr list` without affecting account rotation (`agyr next`). Rotation strictly follows weekly reset time regardless of UI ordering. With `agyr sort --lock`, newly locked, unlocked, or added accounts stay grouped with unlocked accounts on top and locked accounts at the bottom, each sorted by weekly reset time ascending.
 
 ## Time zone
 

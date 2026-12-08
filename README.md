@@ -90,6 +90,7 @@ agyr list -c               # Display cached quota data without making API calls
 agyr use <name>            # Switch active account to <name>
 agyr save <name>           # Save current interactive sign-in as an account slot
 agyr swapui <n1> <n2>      # Swap UI display order of two accounts in 'agyr list' (--reset to restore)
+agyr sort [--lock]         # Sort 'agyr list' by weekly reset ascending (--lock: unlocked first, locked below)
 agyr del <name>            # Permanently delete an account slot (alias: rm)
 agyr rotate [cooldown]     # Manually rotate to the next ready account with cooldown
 agyr lock <name>           # Exclude account from automatic rotation (next/rotate/agy-run)
