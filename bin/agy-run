@@ -109,6 +109,17 @@ done
 [ -d "$ADD_DIR" ] || die "--add-dir must be an existing directory" 2
 [ -n "$LOG_FILE" ] || die "missing --log" 2
 
+# The prompt reaches agy as ONE command-line argument (-p "..."). The OS caps that (Linux: 128 KiB per argument, Windows:
+# 32767 characters for the whole command line); past it agy cannot even start and the run fails with an obscure
+# "Argument list too long". Refuse up front, before any account is touched or the file is loaded, leaving room for the resume note.
+[ -r "$PROMPT_FILE" ] || die "--prompt is not readable: $PROMPT_FILE" 2
+PROMPT_BYTES="$(wc -c <"$PROMPT_FILE" | tr -d '[:space:]')"
+PROMPT_MAX="${AGY_RUN_MAX_PROMPT_BYTES:-$PLATFORM_MAX_PROMPT_BYTES}"
+[[ "$PROMPT_MAX" =~ ^[0-9]+$ ]] || die "AGY_RUN_MAX_PROMPT_BYTES must be a non-negative integer (got '$PROMPT_MAX')" 2
+if [ "$PROMPT_BYTES" -gt "$PROMPT_MAX" ]; then
+  die "prompt file is too large ($PROMPT_BYTES bytes, limit $PROMPT_MAX): it is passed to agy as one argument; put the bulk in a file under --add-dir and tell agy to read it" 2
+fi
+
 CUR="$("$AGY_ACCT" active)" || die "agyr failed" 1
 [ -n "$CUR" ] || die "no active account; log in, then run: agyr save <name>" 4
 
@@ -122,14 +133,6 @@ if "$AGY_ACCT" locked "$CUR"; then
 fi
 
 ORIG_PROMPT="$(cat "$PROMPT_FILE")"
-# The prompt reaches agy as ONE command-line argument (-p "..."). The OS caps that (Linux: 128 KiB per argument, Windows:
-# 32767 characters for the whole command line); past it agy cannot even start and the run fails with an obscure
-# "Argument list too long". Refuse up front, before any account is touched, leaving room for the resume note.
-PROMPT_BYTES="$(wc -c <"$PROMPT_FILE")"
-PROMPT_MAX="${AGY_RUN_MAX_PROMPT_BYTES:-$PLATFORM_MAX_PROMPT_BYTES}"
-if [ "$PROMPT_BYTES" -gt "$PROMPT_MAX" ]; then
-  die "prompt file is too large ($PROMPT_BYTES bytes, limit $PROMPT_MAX): it is passed to agy as one argument; put the bulk in a file under --add-dir and tell agy to read it" 2
-fi
 RESUME_NOTE="Continue the task from where you stopped. The previous account ran out of quota mid-run, so partial uncommitted edits may already exist in the working directory: check git status/diff first, finish them (do not run tests, builds or linters: the harness verifies afterwards), do not revert them."
 
 PID=""

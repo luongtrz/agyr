@@ -21,7 +21,7 @@ setupw() {
   export AGY_NOW=1000000
   export FAKE_ARGS_LOG="$T/args.log"; : >"$FAKE_ARGS_LOG"
   export FAKE_CRED_FILE="$T/cred"
-  unset FAKE_QUOTA_TOKENS FAKE_AUTH FAKE_RESET AGY_RUN_MAX_SWITCH FAKE_REFRESH FAKE_CRED_FAIL_AT AGYR_LOCK_WAIT
+  unset FAKE_QUOTA_TOKENS FAKE_AUTH FAKE_RESET AGY_RUN_MAX_SWITCH AGY_RUN_MAX_PROMPT_BYTES FAKE_REFRESH FAKE_CRED_FAIL_AT AGYR_LOCK_WAIT
   local a
   for a in acc1 acc2 acc3; do
     if [ "${1:-}" = json ]; then jtok "$a" "at-$a" >"$FAKE_CRED_FILE"; else echo "tok-$a" >"$FAKE_CRED_FILE"; fi

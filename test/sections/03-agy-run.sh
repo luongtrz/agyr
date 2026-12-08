@@ -136,9 +136,10 @@ setup
 runit >/dev/null; "$RUN" --bogus 2>/dev/null; eq "unknown argument -> exit 2" "2" "$?"
 
 # an option given last without its value used to hang forever ('shift 2' fails with one argument left)
+run_with_timeout() { if command -v timeout >/dev/null; then timeout "$@"; else shift; "$@"; fi; }
 for opt in --prompt --add-dir --log --model; do
   setup
-  out="$(timeout 10 "$RUN" "$opt" 2>&1)"; rc=$?
+  out="$(run_with_timeout 10 "$RUN" "$opt" 2>&1)"; rc=$?
   eq "agy-run $opt without a value -> exit 2 (no hang)" "2" "$rc"
   has "agy-run $opt without a value: clear message" "$opt requires a value" "$out"
 done
@@ -151,11 +152,40 @@ has "oversized prompt: clear message" "prompt file is too large (200000 bytes" "
 eq "oversized prompt: agy is never started" "0" "$(lines)"
 eq "oversized prompt: account unchanged" "acc1" "$("$ACCT" active)"
 
+# prompt size check happens before locked-account rotation or active-account check
+setup
+head -c 200000 /dev/zero | tr '\0' 'x' >"$T/big.txt"
+"$ACCT" lock acc1 >/dev/null
+"$RUN" --prompt "$T/big.txt" --add-dir "$T/work" --log "$T/run.jsonl" 2>/dev/null; rc=$?
+eq "oversized prompt with locked active account -> exit 2" "2" "$rc"
+eq "oversized prompt with locked active account: no rotation happened" "acc1" "$("$ACCT" active)"
+eq "oversized prompt with locked active account: agy is never started" "0" "$(lines)"
+
+setup
+head -c 200000 /dev/zero | tr '\0' 'x' >"$T/big.txt"
+"$ACCT" lock acc1 >/dev/null
+"$ACCT" cooldown acc2 1h >/dev/null
+"$ACCT" cooldown acc3 1h >/dev/null
+"$RUN" --prompt "$T/big.txt" --add-dir "$T/work" --log "$T/run.jsonl" 2>/dev/null; rc=$?
+eq "oversized prompt with locked active and rest on cooldown -> exit 2 (not 5)" "2" "$rc"
+
+setup
+head -c 200000 /dev/zero | tr '\0' 'x' >"$T/big.txt"
+rm -f "$AGY_HOME/accounts/state.json" "$AGY_HOME/antigravity-oauth-token"
+"$RUN" --prompt "$T/big.txt" --add-dir "$T/work" --log "$T/run.jsonl" 2>/dev/null; rc=$?
+eq "oversized prompt with no active account -> exit 2 (not 4)" "2" "$rc"
+
 setup
 printf 'abcdefghij' >"$T/small.txt"
 export AGY_RUN_MAX_PROMPT_BYTES=5
 "$RUN" --prompt "$T/small.txt" --add-dir "$T/work" --log "$T/run.jsonl" 2>/dev/null; rc=$?
 eq "AGY_RUN_MAX_PROMPT_BYTES lowers the limit -> exit 2" "2" "$rc"
 unset AGY_RUN_MAX_PROMPT_BYTES
+
+setup
+out="$(AGY_RUN_MAX_PROMPT_BYTES=abc "$RUN" --prompt "$T/prompt.txt" --add-dir "$T/work" --log "$T/run.jsonl" 2>&1)"; rc=$?
+eq "invalid AGY_RUN_MAX_PROMPT_BYTES -> exit 2" "2" "$rc"
+has "invalid AGY_RUN_MAX_PROMPT_BYTES: clear message" "must be a non-negative integer" "$out"
+eq "invalid AGY_RUN_MAX_PROMPT_BYTES: agy is never started" "0" "$(lines)"
 
 exit 0
