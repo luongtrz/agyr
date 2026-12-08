@@ -6,6 +6,9 @@ PLATFORM_ENV_KEYRING=(DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent)
 # Git Bash rewrites arguments that look like POSIX paths (a prompt such as "/tmp/x ..." or "/...") before they reach
 # the native agy.exe. agy-run uses this assignment so the prompt and --add-dir path are handed over exactly as given:
 PLATFORM_ENV_NOCONV_ALL=(MSYS2_ARG_CONV_EXCL='*')
+# Largest prompt file agy-run accepts: Windows caps the WHOLE command line at 32767 characters, and the other arguments
+# (agy.exe path, --add-dir, --model, ...) and the resume note need room too.
+PLATFORM_MAX_PROMPT_BYTES=30000
 # Git Bash has no setsid: agy is started plainly, and its process tree is stopped with taskkill (platform_kill_tree).
 PLATFORM_DETACH=()
 PLATFORM_DETACH_WAIT=()

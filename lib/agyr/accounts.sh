@@ -100,6 +100,10 @@ cmd_del() {
 cmd_clear() {
   [ $# -eq 1 ] || die "usage: agyr clear <name>"
   valid_name "$1"; need_jq; init_state
+  # a typo used to print "cleared" and change nothing; a leftover cooldown of a slot that is gone can still be cleared
+  if [ ! -f "$ACCTS/$1.token" ] && [ "$(jq -r --arg n "$1" '(.cooldown // {}) | has($n)' "$STATE")" != true ]; then
+    die "no slot '$1' and no cooldown under that name (see: agyr list)"
+  fi
   state_update 'del(.cooldown[$n])' --arg n "$1"
   echo "cleared cooldown of '$1'"
 }

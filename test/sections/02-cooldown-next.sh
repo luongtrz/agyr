@@ -16,6 +16,13 @@ out="$("$ACCT" cooldown acc1 "gibberish" 2>&1)"
 eq "unparsable -> default 5h" "$((1000000 + 18000))" "$(cd_of acc1)"
 has "warns when the duration cannot be parsed" "default 5h" "$out"
 "$ACCT" clear acc1 >/dev/null; eq "clear removes the cooldown" "0" "$(cd_of acc1)"
+out="$("$ACCT" clear nosuch 2>&1)"; rc=$?
+eq "clear of an unknown name -> fails" "1" "$rc"
+has "clear of an unknown name: clear message" "no slot 'nosuch'" "$out"
+jq '.cooldown.gone = 2000000' "$AGY_HOME/accounts/state.json" >"$AGY_HOME/accounts/s.tmp" && mv "$AGY_HOME/accounts/s.tmp" "$AGY_HOME/accounts/state.json"
+"$ACCT" clear gone >/dev/null; rc=$?
+eq "clear of a leftover cooldown whose slot is gone -> ok" "0" "$rc"
+eq "leftover cooldown removed" "null" "$(jq -r '.cooldown.gone' "$AGY_HOME/accounts/state.json")"
 
 setup
 eq "next from acc1 (no cooldown) = acc2" "acc2" "$("$ACCT" next)"

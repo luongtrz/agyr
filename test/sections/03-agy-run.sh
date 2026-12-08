@@ -135,4 +135,27 @@ eq "agy-run --conversation without ID -> exit 2" "2" "$rc"
 setup
 runit >/dev/null; "$RUN" --bogus 2>/dev/null; eq "unknown argument -> exit 2" "2" "$?"
 
+# an option given last without its value used to hang forever ('shift 2' fails with one argument left)
+for opt in --prompt --add-dir --log --model; do
+  setup
+  out="$(timeout 10 "$RUN" "$opt" 2>&1)"; rc=$?
+  eq "agy-run $opt without a value -> exit 2 (no hang)" "2" "$rc"
+  has "agy-run $opt without a value: clear message" "$opt requires a value" "$out"
+done
+
+setup
+head -c 200000 /dev/zero | tr '\0' 'x' >"$T/big.txt"
+out="$("$RUN" --prompt "$T/big.txt" --add-dir "$T/work" --log "$T/run.jsonl" 2>&1)"; rc=$?
+eq "prompt larger than one command-line argument allows -> exit 2" "2" "$rc"
+has "oversized prompt: clear message" "prompt file is too large (200000 bytes" "$out"
+eq "oversized prompt: agy is never started" "0" "$(lines)"
+eq "oversized prompt: account unchanged" "acc1" "$("$ACCT" active)"
+
+setup
+printf 'abcdefghij' >"$T/small.txt"
+export AGY_RUN_MAX_PROMPT_BYTES=5
+"$RUN" --prompt "$T/small.txt" --add-dir "$T/work" --log "$T/run.jsonl" 2>/dev/null; rc=$?
+eq "AGY_RUN_MAX_PROMPT_BYTES lowers the limit -> exit 2" "2" "$rc"
+unset AGY_RUN_MAX_PROMPT_BYTES
+
 exit 0

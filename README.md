@@ -65,6 +65,12 @@ AI agents installing this repository should follow [AGENT.MCP.md](AGENT.MCP.md).
 
 ---
 
+## Time Zone
+
+Times shown by `agyr` default to **UTC+7**, not the machine's time zone. `agyr rotate` also reads the time of the last quota error in the `agy` log with this zone, so outside UTC+7 set `AGY_TZ` to your zone (POSIX syntax, e.g. `export AGY_TZ=UTC` or `export AGY_TZ=Europe/Berlin`), or the cooldown it detects can be wrong. See [docs/reference.md](docs/reference.md#time-zone).
+
+---
+
 ## Platform Backends
 
 - **Linux (`file` backend):** `agy` stores its login in the token file (`~/.gemini/antigravity-cli/antigravity-oauth-token`). `agyr` and `agy-run` isolate the GNOME keyring over D-Bus (`DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent`) so `agy` reads the swapped token file instead of falling back to system keyring credentials.
@@ -163,7 +169,7 @@ For complete setup instructions, see:
 - `skills/agy/`: AI agent skill for delegating tasks via `agy-task` and `agy-run`.
 - `templates/`: Templates used by `agy-task` (`hard-rules.txt`, `agy-task.conf.example`).
 - `docs/`: Technical reference (`reference.md`), orchestrator guide (`agent-setup.md`), and visual assets (`docs/assets/`).
-- `test/`: Test runner (`run.sh`), shared core suite (`core.sh`), and platform suites (`linux.sh`, `windows.sh`).
+- `test/`: Test runner (`run.sh`), platform-independent core sections (`sections/*.sh`, run in parallel), and platform suites (`linux.sh`, `windows.sh`).
 
 ---
 
@@ -172,8 +178,8 @@ For complete setup instructions, see:
 The test suite runs with fake tokens and a simulated `agy` binary; it never modifies real user credentials or consumes Google quota.
 
 ```bash
-bash test/run.sh              # Run all suites (core + linux + windows; 930+ checks, never touches real logins)
-bash test/run.sh core         # Run platform-independent core tests
+bash test/run.sh              # Run all suites (core + linux + windows; 1350+ checks, never touches real logins)
+bash test/run.sh core         # Run platform-independent core tests (test/sections/*.sh)
 bash test/run.sh linux        # Run Linux platform tests
 bash test/run.sh windows      # Run Windows platform tests
 ```

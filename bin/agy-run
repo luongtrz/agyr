@@ -15,6 +15,7 @@
 #   AGY_ACCT            agyr command (default: the file next to this script)
 #   AGY_RUN_POLL        seconds between two looks at the log (default 1)
 #   AGY_RUN_MAX_SWITCH  maximum number of account switches (default 10: the pool has about 9 accounts)
+#   AGY_RUN_MAX_PROMPT_BYTES  largest prompt file accepted (default from the platform layer: 129024 Linux, 30000 Windows)
 set -uo pipefail
 
 AGY_BIN="${AGY_BIN:-agy}"
@@ -75,7 +76,8 @@ the same conversation is resumed with --conversation <id>.
 
 Exit codes:   0 done | 1 agy failed otherwise | 2 bad arguments | 4 login error or no active account |
               5 whole pool out of quota | 6 switched accounts too many times
-Environment:  AGY_BIN | AGY_ACCT | AGY_RUN_POLL (seconds, default 1) | AGY_RUN_MAX_SWITCH (default 10)
+Environment:  AGY_BIN | AGY_ACCT | AGY_RUN_POLL (seconds, default 1) | AGY_RUN_MAX_SWITCH (default 10) |
+              AGY_RUN_MAX_PROMPT_BYTES (default 129024 on Linux, 30000 on Windows)
 See also:     agyr help
 EOF
 }
@@ -83,13 +85,17 @@ EOF
 log() { echo "[agy-run] $*" >&2; }
 die() { log "$1"; exit "${2:-1}"; }
 
+# need_value OPTION "$@": the option must be followed by a value. Without this check a trailing option (agy-run --prompt)
+# hung forever: 'shift 2' with one argument left fails without shifting, so the loop saw the same option again and again.
+need_value() { [ $# -ge 2 ] || die "$1 requires a value (see --help)" 2; }
+
 PROMPT_FILE="" ADD_DIR="" LOG_FILE="" CONV=""
 while [ $# -gt 0 ]; do
   case "$1" in
-    --prompt) PROMPT_FILE="${2:-}"; shift 2 ;;
-    --add-dir) ADD_DIR="${2:-}"; shift 2 ;;
-    --log) LOG_FILE="${2:-}"; shift 2 ;;
-    --model) MODEL="${2:-}"; shift 2 ;;
+    --prompt) need_value "$@"; PROMPT_FILE="$2"; shift 2 ;;
+    --add-dir) need_value "$@"; ADD_DIR="$2"; shift 2 ;;
+    --log) need_value "$@"; LOG_FILE="$2"; shift 2 ;;
+    --model) need_value "$@"; MODEL="$2"; shift 2 ;;
     --conversation)
       CONV="${2:-}"
       [ -n "$CONV" ] || die "--conversation requires an ID" 2
@@ -116,6 +122,14 @@ if "$AGY_ACCT" locked "$CUR"; then
 fi
 
 ORIG_PROMPT="$(cat "$PROMPT_FILE")"
+# The prompt reaches agy as ONE command-line argument (-p "..."). The OS caps that (Linux: 128 KiB per argument, Windows:
+# 32767 characters for the whole command line); past it agy cannot even start and the run fails with an obscure
+# "Argument list too long". Refuse up front, before any account is touched, leaving room for the resume note.
+PROMPT_BYTES="$(wc -c <"$PROMPT_FILE")"
+PROMPT_MAX="${AGY_RUN_MAX_PROMPT_BYTES:-$PLATFORM_MAX_PROMPT_BYTES}"
+if [ "$PROMPT_BYTES" -gt "$PROMPT_MAX" ]; then
+  die "prompt file is too large ($PROMPT_BYTES bytes, limit $PROMPT_MAX): it is passed to agy as one argument; put the bulk in a file under --add-dir and tell agy to read it" 2
+fi
 RESUME_NOTE="Continue the task from where you stopped. The previous account ran out of quota mid-run, so partial uncommitted edits may already exist in the working directory: check git status/diff first, finish them (do not run tests, builds or linters: the harness verifies afterwards), do not revert them."
 
 PID=""

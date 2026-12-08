@@ -13,7 +13,7 @@ case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) ON_WINDOWS=1 ;; *) ON_WINDOWS=0 ;; e
 export AGYR_BACKEND=file AGYR_CRED_HELPER="$HERE/fake-cred" AGY_CRED_TARGET="agyr-test:never-real"
 export TZ=UTC-7
 export AGY_NOW=1000000
-unset FAKE_CRED_FILE AGY_HOME AGY_RUN AGY_RUN_MAX_SWITCH
+unset FAKE_CRED_FILE AGY_HOME AGY_RUN AGY_RUN_MAX_SWITCH AGY_RUN_MAX_PROMPT_BYTES
 
 # Drop caller-supplied fake state so each section starts from the same clean environment.
 while IFS= read -r env_name; do

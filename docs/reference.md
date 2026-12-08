@@ -43,7 +43,7 @@ The install scripts only create symlinks or wrappers; they never sign in or read
 - `skills/agy/`: the `agy` skill (`SKILL.md` and `references/`) for Claude Code, Antigravity, and Gemini CLI.
 - `templates/`: runtime templates used by `agy-task` (`hard-rules.txt`, `agy-task.conf.example`).
 - `docs/`: technical reference (`reference.md`) and orchestrator setup guide (`agent-setup.md`).
-- `test/`: modular test suite (`run.sh` runner, `core.sh` platform-independent suite, `linux.sh` Linux suite, `windows.sh` Windows suite, and fake helpers `fake-agy`, `fake-agy-run`, `fake-cred`).
+- `test/`: modular test suite (`run.sh` runner, `sections/*.sh` platform-independent core sections run in parallel, `linux.sh` Linux suite, `windows.sh` Windows suite, and fake helpers `fake-agy`, `fake-agy-run`, `fake-cred`).
 
 ## How it works & platform backends
 
@@ -224,6 +224,8 @@ Customizes the row order in `agyr list` without affecting account rotation (`agy
 
 All displayed timestamps default to **UTC+7** in `dd/mm/yyyy hh:mm AM|PM` format (e.g. `01/10/2026 07:14 PM`), regardless of the host's locale or time zone. Override with `AGY_TZ` (e.g. `AGY_TZ=UTC`; in POSIX TZ syntax `UTC-7` means UTC+7, which is the default).
 
+The same zone is used to read the timestamps of `agy`'s own log lines (which carry no zone) when `agyr rotate` looks for the last quota error. On a machine outside UTC+7, set `AGY_TZ` to the local zone (for example in `~/.bashrc`); otherwise `agyr rotate` misreads when the error happened: it either ignores it as older than one hour (and falls back to the default 5-hour cooldown) or sets a cooldown that is too long by the difference.
+
 ## `agy-run` (for AI agents)
 
 `agy-run` runs a headless `agy` task with `--dangerously-skip-permissions --output-format stream-json`. As soon as the log shows `Individual quota reached`, it kills `agy` immediately (without waiting for backoff retries), sets a cooldown from `Resets in …`, switches to the next ready account, and resumes the same conversation via `--conversation <id>`.
@@ -232,7 +234,9 @@ To continue an existing conversation from the first attempt, pass `--conversatio
 
 **Account selection (`agyr next`):** among ready accounts (not on cooldown and not locked), picks the one with the **soonest weekly reset time** from the last `agyr list` snapshot. Locked accounts are skipped entirely. Unmeasured accounts come last; ties break by name; the currently active account is only kept if no other account is ready.
 
-Exit codes: `0` done, `1` other `agy` failure, `2` bad arguments, `4` login error or no active account, `5` whole pool out of quota, `6` exceeded `AGY_RUN_MAX_SWITCH` (default 10) switches.
+The prompt file is handed to `agy` as one command-line argument (`-p`), which the OS caps (Linux: 128 KiB per argument; Windows: 32767 characters for the whole command line). `agy-run` therefore refuses a prompt file over 129024 bytes on Linux or 30000 bytes on Windows with exit `2`, before touching any account; override with `AGY_RUN_MAX_PROMPT_BYTES`. Put large context in a file under `--add-dir` and have the prompt tell `agy` to read it.
+
+Exit codes: `0` done, `1` other `agy` failure, `2` bad arguments (including an option without its value, or a prompt file over the size limit), `4` login error or no active account, `5` whole pool out of quota, `6` exceeded `AGY_RUN_MAX_SWITCH` (default 10) switches.
 
 ### Parallel runs and slot safety
 
@@ -330,12 +334,13 @@ Every `agy-task run` that reaches summary output appends a tab-separated row to 
 |---|---|---|
 | `AGY_HOME` | `~/.gemini/antigravity-cli` | `agy` data directory |
 | `AGY_BIN` | `agy` | `agy` binary |
-| `AGY_TZ` | `UTC-7` (UTC+7) | Time zone for displayed timestamps |
+| `AGY_TZ` | `UTC-7` (UTC+7) | Time zone for displayed timestamps and for reading `agy` log times (`agyr rotate`) |
 | `AGY_NOW` | current epoch | Test hook: override current time |
 | `AGYR_COLOR` | `auto` | `auto` (colored on TTY when `NO_COLOR` is unset), `always`, or `never` |
 | `AGYR_TEST_TIMEOUT` | `120` | Per-account timeout in seconds for `agyr test` |
 | `AGY_RUN_MAX_SWITCH` | `10` | Maximum account switches per `agy-run` |
 | `AGY_RUN_POLL` | `1` | Poll interval in seconds for `agy-run` |
+| `AGY_RUN_MAX_PROMPT_BYTES` | `129024` (Linux), `30000` (Windows) | Largest prompt file `agy-run` accepts |
 
 ## Skill `agy` and orchestrator setup
 
@@ -353,7 +358,7 @@ The `HARD RULES` block for implement tasks is in `templates/hard-rules.txt` (aut
 
 ```bash
 bash test/run.sh              # all suites (core + linux + windows)
-bash test/run.sh core         # platform-independent core suite
+bash test/run.sh core         # platform-independent core sections (test/sections/*.sh)
 bash test/run.sh linux        # Linux suite
 bash test/run.sh windows      # Windows suite
 ```

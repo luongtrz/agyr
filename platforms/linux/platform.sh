@@ -11,6 +11,9 @@ PLATFORM_ENV_NOCONV_ALL=()
 # setsid gives agy its own process group (agy-run kills the group) and, for agyr's quota calls, no controlling terminal:
 # several agy processes measuring in parallel otherwise change and restore the terminal mode and garble it. Not every
 # system has setsid (macOS, Git Bash), so the arrays stay empty when it is missing.
+# Largest prompt file agy-run accepts: the prompt is ONE argument, and Linux caps one argument at 128 KiB (MAX_ARG_STRLEN);
+# 2 KiB stay free for the resume note agy-run appends after a quota hit.
+PLATFORM_MAX_PROMPT_BYTES=129024
 PLATFORM_DETACH=()      # agy-run
 PLATFORM_DETACH_WAIT=() # agyr: waits until agy has finished
 if command -v setsid >/dev/null; then PLATFORM_DETACH=(setsid); PLATFORM_DETACH_WAIT=(setsid -w); fi

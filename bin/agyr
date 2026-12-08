@@ -51,10 +51,7 @@ if [ "$BACKEND" = wincred ]; then TOKEN_WHERE="Credential Manager entry ${AGY_CR
 # token file itself; with wincred it is an export of the Credential Manager entry into a private temp dir.
 LIVE="" LIVE_TMP="" LIVE_SNAP="" LOCK_HELD=0 RESTORE_KIND="" RESTORE_FILE=""
 LOCKDIR="$ACCTS/.swap.lock"
-. "$SELF_DIR/../lib/agyr/login.sh"
-trap on_exit EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+. "$SELF_DIR/../lib/agyr/login.sh" # also installs the EXIT / INT / TERM traps (on_exit)
 
 # Measure all slots ($@) and store snapshots; MEASURE_FAILED = names of the accounts that failed (space-separated).
 # Runs in the main shell (never in $(...)): the wincred variant must keep its restore/lock state and traps.
