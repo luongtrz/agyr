@@ -88,6 +88,7 @@ main() {
     save) cmd_save "$@" ;;
     use) cmd_use "$@" ;;
     swapui) cmd_swapui "$@" ;;
+    sort) cmd_sort "$@" ;;
     rename) cmd_rename "$@" ;;
     del|rm) cmd_del "$@" ;;
     forget) cmd_forget "$@" ;;

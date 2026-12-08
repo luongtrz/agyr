@@ -101,28 +101,48 @@ cmd_rotate() {
 # Run `agy usage --json` (no model call, 0 tokens) with HOME = $1 (a temp dir holding a copy of the token);
 # print lines "<group>\t<metric>\t<percent>\t<reset time UTC>". Returns 1 on failure.
 # AGY_HOME is also pointed there so the fake agy in tests reads the right token; real agy ignores it.
+# Slot names ordered by when the weekly limit resets (from the last measurement), soonest first. Accounts without usable data
+# (never measured, or just failed to measure) come last; ties are broken by name.
+# $1 = " names that failed " (padded with spaces), $2 = 1 to put unlocked accounts before locked accounts (each group sorted by reset time).
 rows_by_week_reset() {
-  local failed="$1" n gwr
-  # every weekly reset time in ONE jq call (not one per account)
-  local -A week_reset=()
-  while IFS=$'\t' read -r n gwr; do
-    week_reset["$n"]="$gwr"
-  done < <(jq -r '(.quota // {}) | to_entries[] | .value.gwr as $g | select($g != null and $g != false) | [.key, $g] | @tsv' "$STATE")
+  local failed="$1" group_lock="${2:-0}" n gwr is_l grp
+  # every weekly reset time (and lock state) in ONE jq call (not one per account)
+  local -A week_reset=() locked_map=()
+  while IFS=$'\t' read -r n gwr is_l; do
+    [ -n "$n" ] || continue
+    [ "$gwr" != "-" ] && week_reset["$n"]="$gwr"
+    [ "$is_l" = 1 ] && locked_map["$n"]=1
+  done < <(jq -r '
+    ((.quota // {}) | if type == "object" then . else {} end) as $q |
+    ((.locked // {}) | if type == "object" then . else {} end) as $l |
+    (($q | keys) + ($l | keys) | unique)[] as $n |
+    [$n, ($q[$n].gwr | if . != null and . != false then . else "-" end), (if $l[$n] == true then 1 else 0 end)] | @tsv
+  ' "$STATE" 2>/dev/null)
   while read -r n; do
     gwr="${week_reset["$n"]:-}"
     if [[ "$failed" == *" $n "* ]] || [ -z "$gwr" ]; then gwr=99999999999; fi
-    printf '%s %s\n' "$gwr" "$n"
-  done < <(slots) | sort -k1,1n -k2,2 | cut -d' ' -f2
+    grp=0
+    if [ "$group_lock" = 1 ] && [ "${locked_map["$n"]:-0}" = 1 ]; then grp=1; fi
+    printf '%s %s %s\n' "$grp" "$gwr" "$n"
+  done < <(slots) | sort -k1,1n -k2,2n -k3,3 | cut -d' ' -f3
 }
 
-# Display order for 'agyr list': user-customized order from .ui_order in state.json,
+# Display order for 'agyr list': user-customized order from .ui_order in state.json (or lock-grouped when .ui_sort=="lock"),
 # followed by any new/unpositioned slots in weekly-reset order.
 rows_for_list() {
-  local failed="$1"
+  local failed="$1" ui_sort="" line first=1 group_lock=0
   local -a ui_order=()
-  mapfile -t ui_order < <(jq -r '(.ui_order // [])[]' "$STATE" 2>/dev/null)
+  while IFS= read -r line; do
+    if [ "$first" = 1 ]; then
+      first=0
+      ui_sort="$line"
+    else
+      ui_order+=("$line")
+    fi
+  done < <(jq -r '(.ui_sort // ""), ((.ui_order // [])[])' "$STATE" 2>/dev/null)
+  [ "$ui_sort" = "lock" ] && group_lock=1
   if [ "${#ui_order[@]}" -eq 0 ]; then
-    rows_by_week_reset "$failed"
+    rows_by_week_reset "$failed" "$group_lock"
     return 0
   fi
   local -A seen=()
@@ -138,6 +158,6 @@ rows_for_list() {
     if [ -z "${seen[$n]:-}" ]; then
       echo "$n"
     fi
-  done < <(rows_by_week_reset "$failed")
+  done < <(rows_by_week_reset "$failed" "$group_lock")
 }
 

@@ -161,7 +161,7 @@ cmd_swapui() {
   need_jq; init_state
   if [ $# -eq 1 ] && { [ "$1" = "--reset" ] || [ "$1" = "reset" ]; }; then
     lock_acquire
-    state_update 'del(.ui_order)'
+    state_update 'del(.ui_order, .ui_sort)'
     lock_release
     echo "reset UI display order to default (weekly limit reset order)"
     return 0
@@ -174,7 +174,7 @@ cmd_swapui() {
   [ "$a" != "$b" ] || die "cannot swap an account with itself: '$a'"
   lock_acquire
   local -a def_arr=()
-  mapfile -t def_arr < <(rows_by_week_reset " ")
+  mapfile -t def_arr < <(rows_for_list " ")
   local def_json="[]"
   if [ "${#def_arr[@]}" -gt 0 ]; then
     def_json="$(printf '%s\n' "${def_arr[@]}" | jq -R . | jq -s .)"
@@ -185,13 +185,31 @@ cmd_swapui() {
     | ($arr | index($a)) as $ia
     | ($arr | index($b)) as $ib
     | if $ia != null and $ib != null then
-        .ui_order = ($arr | .[$ia] = $b | .[$ib] = $a)
+        .ui_order = ($arr | .[$ia] = $b | .[$ib] = $a) | del(.ui_sort)
       else
         .
       end
   ' --arg a "$a" --arg b "$b" --argjson def "$def_json"
   lock_release
   echo "swapped UI positions of '$a' and '$b' in 'agyr list'"
+}
+
+cmd_sort() {
+  local mode="reset"
+  case "${1:-}" in
+    "") ;;
+    -l|--lock) mode="lock"; shift ;;
+    *) die "usage: agyr sort [-l|--lock]" 2 ;;
+  esac
+  [ $# -eq 0 ] || die "usage: agyr sort [-l|--lock]" 2
+  need_jq; init_state
+  if [ "$mode" = "lock" ]; then
+    state_update 'del(.ui_order) | .ui_sort = "lock"'
+    echo "sorted 'agyr list' with unlocked accounts first and locked below (by weekly reset time ascending)"
+  else
+    state_update 'del(.ui_order, .ui_sort)'
+    echo "sorted 'agyr list' by weekly limit reset time (ascending)"
+  fi
 }
 
 # Print the account to switch to: among the READY accounts (no cooldown, not locked) the one whose weekly limit resets soonest, from the last

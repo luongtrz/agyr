@@ -10,6 +10,7 @@ Commands:
   save <name>              Save the current login as slot <name>
   use <name>               Switch to slot <name>
   swapui <n1> <n2>         Swap UI display order of two accounts in 'agyr list' (--reset to restore)
+  sort [--lock]            Sort 'agyr list' by weekly reset time ascending (--lock: unlocked first, locked below)
   rename <old> <new>       Rename a slot (its login, cooldown and quota data move with it)
   del <name>               Delete slot <name> permanently (removes its token and state)
   active                   Print the name of the account in use
@@ -88,6 +89,15 @@ Usage: agyr swapui <name1> <name2>
 Swap the display positions of two accounts in 'agyr list' without affecting account rotation ('agyr next').
 
 Use --reset (or 'reset') to clear custom UI ordering and restore default weekly reset order.
+EOF
+      ;;
+    sort) cat <<'EOF'
+Usage: agyr sort [-l|--lock]
+
+Set the display order of rows in 'agyr list' without affecting account rotation ('agyr next').
+
+Without options: sort by weekly limit reset time ascending (soonest first, unmeasured last; also clears any 'agyr swapui' order).
+  -l, --lock   put unlocked accounts on top and locked accounts ('!!') at the bottom, each group sorted by weekly reset time ascending
 EOF
       ;;
     list|ls) cat <<'EOF'
