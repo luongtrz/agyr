@@ -67,7 +67,7 @@ AI agents installing this repository should follow [AGENT.MCP.md](AGENT.MCP.md).
 
 ## Time Zone
 
-Times shown by `agyr` default to **UTC+7**, not the machine's time zone. `agyr rotate` also reads the time of the last quota error in the `agy` log with this zone, so outside UTC+7 set `AGY_TZ` to your zone (POSIX syntax, e.g. `export AGY_TZ=UTC` or `export AGY_TZ=Europe/Berlin`), or the cooldown it detects can be wrong. See [docs/reference.md](docs/reference.md#time-zone).
+Times shown by `agyr` default to **UTC+7**, not the machine's time zone. `agyr rotate` also reads the time of the last quota error in the `agy` log with this zone, so outside UTC+7 set `AGY_TZ` to your zone (e.g. `export AGY_TZ=UTC`, `export AGY_TZ=Europe/Berlin`, or POSIX syntax like `UTC-7` for UTC+7), or the cooldown it detects can be wrong. See [docs/reference.md](docs/reference.md#time-zone).
 
 ---
 

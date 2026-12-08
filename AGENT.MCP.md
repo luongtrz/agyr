@@ -111,7 +111,7 @@ bash "$REPO/test/run.sh" > "$LOG" 2>&1; echo "exit=$?"
 grep '^result:' "$LOG"
 ```
 
-Expected: `exit=0` and `result: 882 pass, 0 fail`. The number may change between versions. `0 fail` is the requirement. On Windows, two checks are skipped on purpose. If anything fails, report the lines that start with `FAIL` and stop.
+Expected: `exit=0` and `0 fail` (for example `result: 1350+ pass, 0 fail`). The number may change between versions. `0 fail` is the requirement. On Windows, two checks are skipped on purpose. If anything fails, report the lines that start with `FAIL` and stop.
 
 Do not run `agyr list` yet. It needs logins that the user has not saved.
 
@@ -176,12 +176,13 @@ On exit 4 (login), stop and tell the user to log in again. On exit 5, stop and r
 |---|---|---|
 | `AGY_HOME` | `~/.gemini/antigravity-cli` | agy data directory |
 | `AGY_BIN` | `agy` | agy binary |
-| `AGY_TZ` | `UTC-7` (UTC+7) | time zone for displayed times |
+| `AGY_TZ` | `UTC-7` (UTC+7) | time zone for displayed times and for reading `agy` log times (`agyr rotate`) |
 | `AGYR_BACKEND` | by OS (`file` on Linux, `wincred` on Windows) | where the login lives |
 | `AGY_CRED_TARGET` | `gemini:antigravity` | Credential Manager entry (Windows) |
 | `AGYR_COLOR` | `auto` | `auto`, `always` or `never` |
 | `AGY_RUN_MAX_SWITCH` | `10` | maximum account switches per `agy-run` |
 | `AGY_RUN_POLL` | `1` | seconds between two looks at the log |
+| `AGY_RUN_MAX_PROMPT_BYTES` | `129024` (Linux), `30000` (Windows) | largest prompt file `agy-run` accepts |
 
 ## 11. Update and uninstall
 
