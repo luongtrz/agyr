@@ -72,8 +72,10 @@ quota_ingest() {
     esac
   done <<<"$raw"
   # g5 = -1 stands for "5-hour limit disabled" (state keeps numbers only, so -1 is the marker)
+  # g5 = null stands for weekly-only tier (no 5-hour quota window reported)
   if [ "$g5off" = 1 ] && [ -z "$g5" ]; then g5=-1; g5r=0; fi
-  [[ "$g5" =~ ^-?[0-9]+$ && "$gw" =~ ^[0-9]+$ ]] || return 1
+  if [ -z "$g5" ] && [[ "$gw" =~ ^[0-9]+$ ]]; then g5=null; g5r=0; fi
+  [[ ( "$g5" == null || "$g5" =~ ^-?[0-9]+$ ) && "$gw" =~ ^[0-9]+$ ]] || return 1
   [[ "$a5" == null || "$a5" =~ ^[0-9]+$ ]] || { a5=null; a5r=null; }
   [[ "$aw" == null || "$aw" =~ ^[0-9]+$ ]] || { aw=null; awr=null; }
   [[ "$c5" == null || "$c5" =~ ^[0-9]+$ ]] || { c5=null; c5r=null; }
@@ -83,7 +85,7 @@ quota_ingest() {
     --argjson x5 "$a5" --argjson x5r "$a5r" --argjson xw "$aw" --argjson xwr "$awr" \
     --argjson y5 "$c5" --argjson y5r "$c5r" --argjson yw "$cw" --argjson ywr "$cwr"
   local until=0
-  if [ "$g5" -eq 0 ]; then until=$g5r; fi
+  if [ "$g5" != null ] && [ "$g5" -eq 0 ]; then until=$g5r; fi
   if [ "$gw" -eq 0 ] && [ "$gwr" -gt "$until" ]; then until=$gwr; fi
   if [ "$until" -gt "$(now)" ]; then
     state_update '.cooldown[$n]=$u' --arg n "$name" --argjson u "$until"
