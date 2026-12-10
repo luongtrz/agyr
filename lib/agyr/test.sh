@@ -120,7 +120,11 @@ test_col_cell() {
   else
     rst=""
   fi
-  out_val="${before:-?}>${after:-?}"
+  if [ -z "$before" ] && [ -z "$after" ]; then
+    out_val="-"
+  else
+    out_val="${before:-?}>${after:-?}"
+  fi
   out_rst="$rst"
   out_b_epoch="$b_epoch"
 }

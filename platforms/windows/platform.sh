@@ -12,6 +12,7 @@ PLATFORM_MAX_PROMPT_BYTES=30000
 # Git Bash has no setsid: agy is started plainly, and its process tree is stopped with taskkill (platform_kill_tree).
 PLATFORM_DETACH=()
 PLATFORM_DETACH_WAIT=()
+PLATFORM_WIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 platform_init() {
   # a native Windows jq.exe prints CRLF; the \r would end up inside names and numbers (-b / --binary prevents that)
@@ -31,5 +32,31 @@ platform_kill_tree() {
   taskkill //T //F //PID "$(cat "/proc/$pid/winpid")" >/dev/null 2>&1 || true
   kill -KILL "$pid" 2>/dev/null || true
   wait "$pid" 2>/dev/null || true
+  return 0
+}
+
+# Terminate any remaining child processes spawned inside agy's process tree (e.g. detached Gradle daemons) after agy exits.
+platform_cleanup_tree() {
+  local pid="$1" tree_id="${2:-}"
+  if [ -n "$pid" ] && [ -r "/proc/$pid/winpid" ] && command -v taskkill >/dev/null; then
+    taskkill //T //F //PID "$(cat "/proc/$pid/winpid")" >/dev/null 2>&1 || true
+  fi
+  if [ -n "$tree_id" ]; then
+    local f p
+    if command -v grep >/dev/null; then
+      for f in $(grep -alF "AGY_RUN_TREE_ID=$tree_id" /proc/[0-9]*/environ 2>/dev/null || true); do
+        p="${f#/proc/}"; p="${p%/environ}"
+        if [ -n "$p" ] && [ "$p" != "$$" ]; then
+          [ -r "/proc/$p/winpid" ] && command -v taskkill >/dev/null && taskkill //T //F //PID "$(cat "/proc/$p/winpid")" >/dev/null 2>&1 || true
+          kill -KILL "$p" 2>/dev/null || true
+        fi
+      done
+    fi
+    if command -v powershell.exe >/dev/null; then
+      local ps1
+      ps1="$(platform_arg_path "$PLATFORM_WIN_DIR/kill-tree-env.ps1")"
+      powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$ps1" -Tag "$tree_id" >/dev/null 2>&1 || true
+    fi
+  fi
   return 0
 }

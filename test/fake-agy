@@ -81,7 +81,13 @@ if [ "${1:-}" = "usage" ]; then
     pc5=$((100 - ${used_claude:-0})); [ "$pc5" -ge 0 ] || pc5=0
     shift_claude=0; if [ "${FAKE_HI_SHIFT:-0}" = 1 ] && [ "${used_claude:-0}" -gt 0 ]; then shift_claude=600; fi
     r5_claude="${FAKE_CLAUDE_5H_RESET:-$(date -u -d "@$((now + 3600 + shift_claude))" +%Y-%m-%dT%H:%M:%SZ)}"
-    resp="$(printf 'Gemini Models\tWeekly Limit Remaining\t%s%%\t%s\nGemini Models\tFive Hour Limit Remaining\t%s\t%s\nClaude and GPT models\tWeekly Limit Remaining\t100%%\t%s\nClaude and GPT models\tFive Hour Limit Remaining\t%s%%\t%s\n' "$pw" "$rw" "$p5txt" "$r5gem" "$rw" "$pc5" "$r5_claude")"
+    weekly_only=0
+    for z in ${FAKE_WEEKLY_ONLY_TOKENS:-}; do [ "$z" = "$tok" ] && weekly_only=1; done
+    if [ "$weekly_only" = 1 ]; then
+      resp="$(printf 'Gemini Models\tWeekly Limit Remaining\t%s%%\t%s\n' "$pw" "$rw")"
+    else
+      resp="$(printf 'Gemini Models\tWeekly Limit Remaining\t%s%%\t%s\nGemini Models\tFive Hour Limit Remaining\t%s\t%s\nClaude and GPT models\tWeekly Limit Remaining\t100%%\t%s\nClaude and GPT models\tFive Hour Limit Remaining\t%s%%\t%s\n' "$pw" "$rw" "$p5txt" "$r5gem" "$rw" "$pc5" "$r5_claude")"
+    fi
     shift_argon=0; if [ "${FAKE_HI_SHIFT:-0}" = 1 ] && [ "${used_argon:-0}" -gt 0 ]; then shift_argon=600; fi
     r_aw="$(date -u -d "@$((now + wk + shift_argon))" +%Y-%m-%dT%H:%M:%SZ)"
     r_a5="$(date -u -d "@$((now + 3600 + shift_argon))" +%Y-%m-%dT%H:%M:%SZ)"
@@ -139,5 +145,10 @@ if [ "${FAKE_STALE_ERROR:-0}" = 1 ]; then
   # a resumed conversation: the run worked, but the final result event echoes the OLD quota error (no plain-text error lines)
   echo '{"event":"result","result":{"status":"ERROR","response":"all done","error":"Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 2h19m16s.","num_turns":3}}'
   exit 0
+fi
+if [ -n "${FAKE_LINGERING_CHILD_PID_FILE:-}" ]; then
+  sleep 30 >/dev/null 2>&1 &
+  child_pid=$!
+  echo "$child_pid" >"$FAKE_LINGERING_CHILD_PID_FILE"
 fi
 echo '{"event":"result","result":{"status":"SUCCESS","response":"ok","num_turns":1}}'
