@@ -23,6 +23,7 @@ echo "$tok|$*" >>"${FAKE_ARGS_LOG:?}"
 
 # Fake `agy usage --json`, same format as the real agy. Percentages derive from the token's last character: 5h = 50+10n, week = 40+10n.
 #   FAKE_DEAD_TOKENS: tokens treated as logged out (nothing on stdout, exit 1)
+#   FAKE_NOSPACE_TOKENS: tokens whose temp HOME runs out of space (writes cli-fake.log with "no space left on device", nothing on stdout/stderr, exit 2)
 #   FAKE_ZERO_TOKENS: tokens that are out of 5h quota (0%)
 #   FAKE_P5:          force the 5h percentage for every token
 #   FAKE_LOW_TOKENS:  tokens with 5% of the 5h quota left
@@ -43,6 +44,13 @@ if [ "${1:-}" = "usage" ]; then
   if [ "$has_json" = 1 ]; then
     for d in ${FAKE_DEAD_TOKENS:-}; do
       [ "$d" = "$tok" ] && { echo "Error: Please sign in to view account usage." >&2; exit 1; }
+    done
+    for d in ${FAKE_NOSPACE_TOKENS:-}; do
+      if [ "$d" = "$tok" ]; then
+        mkdir -p "$AGY_HOME/log"
+        printf 'E1211 14:47:05.601150 36 server.go:4674] failed to populate builtins: failed to write builtin asset "skills/x/SKILL.md": write %s/builtin/skills/x/SKILL.md.tmp: no space left on device\n' "$AGY_HOME" >"$AGY_HOME/log/cli-fake.log"
+        exit 2
+      fi
     done
     # FAKE_TTY=1: like the real agy, try to change the controlling terminal's mode (only has an effect if agyr does NOT detach agy from the terminal)
     if [ "${FAKE_TTY:-0}" = 1 ]; then stty -icanon -echo </dev/tty >/dev/null 2>&1 || true; fi

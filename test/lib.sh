@@ -13,7 +13,7 @@ case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) ON_WINDOWS=1 ;; *) ON_WINDOWS=0 ;; e
 export AGYR_BACKEND=file AGYR_CRED_HELPER="$HERE/fake-cred" AGY_CRED_TARGET="agyr-test:never-real"
 export TZ=UTC-7
 export AGY_NOW=1000000
-unset FAKE_CRED_FILE AGY_HOME AGY_RUN AGY_RUN_MAX_SWITCH AGY_RUN_MAX_PROMPT_BYTES
+unset FAKE_CRED_FILE AGY_HOME AGY_RUN AGY_RUN_MAX_SWITCH AGY_RUN_MAX_PROMPT_BYTES AGYR_TMP_FREE_KB
 
 # Drop caller-supplied fake state so each section starts from the same clean environment.
 while IFS= read -r env_name; do
@@ -74,7 +74,7 @@ setup() {
   export AGY_HOME="$T/home"; mkdir -p "$AGY_HOME"
   export AGY_NOW=1000000
   export FAKE_ARGS_LOG="$T/args.log"; : >"$FAKE_ARGS_LOG"
-  unset FAKE_QUOTA_TOKENS FAKE_AUTH FAKE_AUTH_ECHO FAKE_AUTH_RESULT FAKE_RESET AGY_RUN_MAX_SWITCH AGY_RUN_MAX_PROMPT_BYTES
+  unset FAKE_QUOTA_TOKENS FAKE_AUTH FAKE_AUTH_ECHO FAKE_AUTH_RESULT FAKE_RESET FAKE_NOSPACE_TOKENS AGY_RUN_MAX_SWITCH AGY_RUN_MAX_PROMPT_BYTES AGYR_TMP_FREE_KB
   local a
   for a in acc1 acc2 acc3; do
     echo "tok-$a" >"$AGY_HOME/antigravity-oauth-token"

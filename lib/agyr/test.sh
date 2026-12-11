@@ -596,6 +596,7 @@ cmd_test() {
     echo "nothing to do: every account is on cooldown (name an account to send it \"Hi\" anyway: agyr test <name>)"
     return 0
   fi
+  warn_low_tmp_space "${#names[@]}" test
   if [ -n "${AGYR_WIDE:-}" ]; then
     echo "Sending \"Hi\" on Gemini and Claude to ${#names[@]} account(s) (2 real requests per account)..." >&2
   else
@@ -605,8 +606,9 @@ cmd_test() {
   PROBE_FN=test_probe INGEST_FN=test_ingest
   measure_all "${names[@]}"
   PROBE_FN=quota_fetch INGEST_FN=quota_ingest
-  local failed="$MEASURE_FAILED"
+  local failed="$MEASURE_FAILED" nospace="$MEASURE_NOSPACE"
   print_test_table
   rm -rf "$TEST_DIR"; TEST_DIR=""
+  note_failed_tmp_space "${#names[@]}" "$failed" "$nospace" test
   [ -z "$failed" ]
 }

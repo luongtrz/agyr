@@ -1,3 +1,78 @@
+# Temp dir used by mktemp -d for parallel probes (file backend) and its free space in KB.
+tmp_dir() {
+  printf '%s\n' "${TMPDIR:-/tmp}"
+}
+
+tmp_free_kb() {
+  if [[ "${AGYR_TMP_FREE_KB:-}" =~ ^[0-9]+$ ]]; then
+    printf '%d\n' "$((10#$AGYR_TMP_FREE_KB))"
+    return 0
+  fi
+  command -v df >/dev/null 2>&1 || return 1
+  local dir kb
+  dir="$(tmp_dir)"
+  kb="$(df -Pk "$dir" 2>/dev/null | awk 'NR==2 {print $4}')" || return 1
+  [[ "$kb" =~ ^[0-9]+$ ]] || return 1
+  printf '%d\n' "$((10#$kb))"
+}
+
+# Early warning before measuring N accounts in parallel (file backend only).
+# Silent when free space is sufficient or cannot be read.
+warn_low_tmp_space() {
+  [ "$BACKEND" = file ] || return 0
+  local count="$1" cmd="$2" free_kb need_mb need_kb free_mb dir acct_word="accounts"
+  [ "$count" -gt 0 ] || return 0
+  free_kb="$(tmp_free_kb)" || return 0
+  need_mb=$((count * 3))
+  need_kb=$((need_mb * 1024))
+  [ "$free_kb" -lt "$need_kb" ] || return 0
+  free_mb=$((free_kb / 1024))
+  dir="$(tmp_dir)"
+  if [ "$count" -eq 1 ]; then acct_word="account"; fi
+  printf 'agyr: the temp dir %s has only %d MB free; measuring %d %s in parallel needs about %d MB, so some accounts will probably fail. Free some space in %s, or point the temp dir at a real disk (the directory must exist): TMPDIR=$HOME/.cache/agyr-tmp agyr %s\n' \
+    "$dir" "$free_mb" "$count" "$acct_word" "$need_mb" "$dir" "$cmd" >&2
+}
+
+# Post-run note after printing the table when probes failed due to a full temp dir (file backend only).
+note_failed_tmp_space() {
+  [ "$BACKEND" = file ] || return 0
+  local total="$1" failed_list="$2" nospace_list="$3" cmd="$4"
+  [ -n "$failed_list" ] || return 0
+  local dir free_kb="" free_mb="" acct_word="accounts"
+  local -a fl=() ns=()
+  local failed_count nospace_count=0 need_mb need_kb low_now=0
+  dir="$(tmp_dir)"
+  if [ "$total" -eq 1 ]; then acct_word="account"; fi
+  IFS=' ' read -ra fl <<<"$failed_list"
+  failed_count="${#fl[@]}"
+  if [ -n "$nospace_list" ]; then
+    IFS=' ' read -ra ns <<<"$nospace_list"
+    nospace_count="${#ns[@]}"
+  fi
+  need_mb=$((total * 3))
+  need_kb=$((need_mb * 1024))
+  if free_kb="$(tmp_free_kb)"; then
+    free_mb=$((free_kb / 1024))
+    if [ "$free_kb" -lt "$need_kb" ]; then low_now=1; fi
+  fi
+  if [ "$nospace_count" -gt 0 ]; then
+    if [ "$failed_count" -gt "$nospace_count" ] && [ "$low_now" -eq 1 ]; then
+      printf 'agyr: %d of %d %s failed and the temp dir %s has only %d MB free (about %d MB needed). %d of them logged "no space left on device"; the others most likely failed the same way (agy could not even write its log). This is not a token problem. Free some space there or run with TMPDIR=$HOME/.cache/agyr-tmp agyr %s (directory must exist).\n' \
+        "$failed_count" "$total" "$acct_word" "$dir" "$free_mb" "$need_mb" "$nospace_count" "$cmd" >&2
+      return 0
+    fi
+    local detail="no space left on device"
+    if [ -n "$free_mb" ]; then detail="$detail, ${free_mb} MB free now"; fi
+    printf 'agyr: %d of %d %s failed because agy could not write to the temp dir %s (%s). This is not a token problem. Free some space there or run with TMPDIR=$HOME/.cache/agyr-tmp agyr %s (directory must exist).\n' \
+      "$nospace_count" "$total" "$acct_word" "$dir" "$detail" "$cmd" >&2
+    return 0
+  fi
+  if [ "$low_now" -eq 1 ]; then
+    printf 'agyr: %d of %d %s failed and the temp dir %s has only %d MB free (about %d MB needed); a full temp dir is the likely cause rather than tokens. Free some space there or run with TMPDIR=$HOME/.cache/agyr-tmp agyr %s (directory must exist).\n' \
+      "$failed_count" "$total" "$acct_word" "$dir" "$free_mb" "$need_mb" "$cmd" >&2
+  fi
+}
+
 quota_fetch() {
   local home="$1" agyhome="$2" out
   # PLATFORM_DETACH_WAIT (setsid -w, empty stdin): agy runs without a controlling terminal. Otherwise several agy processes
@@ -14,7 +89,7 @@ quota_fetch() {
 # Measure one slot's quota in a temp HOME: does NOT touch the real token file, so it cannot break a running agy/agy-run
 # and can run in parallel. $1 = slot name, $2 = file for the raw result, $3 = name of the active account.
 measure_one() {
-  local name="$1" out="$2" act="$3" home d src rc=0
+  local name="$1" out="$2" act="$3" home d src rc=0 lf
   home="$(mktemp -d)"
   trap 'rm -rf "$home"' EXIT INT TERM
   d="$home/.gemini/antigravity-cli"
@@ -25,6 +100,14 @@ measure_one() {
   # keep the same installation_id so Google sees the same agy installation
   if [ -f "$AGY_HOME/installation_id" ]; then cp "$AGY_HOME/installation_id" "$d/installation_id"; fi
   "$PROBE_FN" "$home" "$d" "$name" >"$out" 2>/dev/null || rc=$?
+  if [ "$rc" -ne 0 ] && [ -d "$d/log" ]; then
+    for lf in "$d/log"/*; do
+      if [ -f "$lf" ] && grep -qi 'no space left on device' "$lf" 2>/dev/null; then
+        : >"$out.nospace" 2>/dev/null || true
+        break
+      fi
+    done
+  fi
   # agy may have refreshed the token itself: write it back to the slot (for the active account the real token file is the source of truth),
   # but only if it is still the same account: whatever else is in that file must never replace a slot
   if [ "$name" != "$act" ] && [ -s "$d/antigravity-oauth-token" ] && ! cmp -s "$d/antigravity-oauth-token" "$ACCTS/$name.token" \
@@ -101,7 +184,7 @@ measure_all() {
 
 # file backend: every account is measured in parallel, in its own throwaway HOME
 measure_all_parallel() {
-  local -a names=("$@") pids=() failed=()
+  local -a names=("$@") pids=() failed=() nospace=()
   local d act i n
   d="$(mktemp -d)"
   # one consistent look at the login in use: which account it is, and a private copy to measure it with, so that a switch made
@@ -116,11 +199,17 @@ measure_all_parallel() {
   done
   for i in "${!names[@]}"; do
     n="${names[$i]}"
-    if wait "${pids[$i]}" && "$INGEST_FN" "$n" "$(cat "$d/$n.out")"; then :; else failed+=("$n"); fi
+    if wait "${pids[$i]}" && "$INGEST_FN" "$n" "$(cat "$d/$n.out")"; then
+      :
+    else
+      failed+=("$n")
+      if [ -f "$d/$n.out.nospace" ]; then nospace+=("$n"); fi
+    fi
   done
   rm -rf "$d"
   if [ -n "$LIVE_SNAP" ]; then rm -f "$LIVE_SNAP"; LIVE_SNAP=""; fi
   MEASURE_FAILED="${failed[*]:-}"
+  MEASURE_NOSPACE="${nospace[*]:-}"
 }
 
 # wincred backend: the login is ONE shared entry, so the accounts are measured one after another: install a slot's login,
@@ -161,6 +250,7 @@ measure_all_swap() {
   lock_release
   rm -rf "$d"
   MEASURE_FAILED="${failed[*]:-}"
+  MEASURE_NOSPACE=""
 }
 
 # Slot names ordered by when the weekly limit resets (from the last measurement), soonest first. Accounts without usable data

@@ -108,6 +108,9 @@ or newer — older agy has no 'usage' command and every account will show 'measu
 account. The accounts are measured in parallel, each in a throwaway HOME holding a copy of its token, so the token in use
 is never touched and running agy / agy-run processes are not disturbed.
 
+If the temp dir (${TMPDIR:-/tmp}) is nearly full, parallel probes can fail with 'measure failed' because agy cannot unpack
+its builtin files there; agyr warns on stderr and points to TMPDIR.
+
 Rows are ordered by when the weekly limit resets, soonest first (accounts without data, never measured or just failed, come
 last); this is the order in which the weekly limits free up.
 
@@ -253,7 +256,8 @@ again. With -w, it also sends "Hi" on claude-sonnet-5-5-low to every tested acco
 The table shows the reply (or the error), the 5-hour % before>after and the reset time. With -w it also shows
 CLAUDE 5H and CLAUDE RESETS for every account (and accounts that have Gemini 4 Argon in their quota get the ARGON columns).
 The accounts are handled like in 'agyr list' (in parallel on Linux, one after the other on Windows), the login in use is
-never touched, and the saved quota data is updated.
+never touched, and the saved quota data is updated. On Linux, a full temp dir (${TMPDIR:-/tmp}) makes probes fail with
+no space left on device; agyr warns on stderr and points to TMPDIR.
 
 Without names, accounts that are on cooldown (out of quota) are skipped. A named account is always tried.
 A locked account ('agyr lock') is tested like any other, with or without names: only automatic rotation avoids it, and

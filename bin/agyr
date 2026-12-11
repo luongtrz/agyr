@@ -8,6 +8,7 @@
 #   AGY_TZ    timezone for displayed times and for times read from agy logs
 #             (default UTC-7, which is UTC+7 in POSIX notation)
 #   AGY_NOW   fake epoch for "now" (tests only; default date +%s)
+#   AGYR_TMP_FREE_KB  fake free KB in temp dir (tests only; default read via df -Pk)
 #   AGYR_COLOR  auto (default) | always | never — colours in the list table
 set -euo pipefail
 umask 077
@@ -54,8 +55,10 @@ LOCKDIR="$ACCTS/.swap.lock"
 . "$SELF_DIR/../lib/agyr/login.sh" # also installs the EXIT / INT / TERM traps (on_exit)
 
 # Measure all slots ($@) and store snapshots; MEASURE_FAILED = names of the accounts that failed (space-separated).
+# MEASURE_NOSPACE = subset of MEASURE_FAILED whose agy log reported "no space left on device" (space-separated).
 # Runs in the main shell (never in $(...)): the wincred variant must keep its restore/lock state and traps.
 MEASURE_FAILED=""
+MEASURE_NOSPACE=""
 # what measure_all runs per account: PROBE_FN <home> <agy home> <name> prints raw output, INGEST_FN <name> <raw> stores it
 # (default: the quota measurement; 'agyr test' swaps in a probe that also sends "Hi")
 PROBE_FN=quota_fetch INGEST_FN=quota_ingest TEST_DIR=""

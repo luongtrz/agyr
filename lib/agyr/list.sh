@@ -19,12 +19,14 @@ cmd_list() {
     echo "(no accounts yet; log in with 'agyr', then run 'agyr save <name>')"
     return 0
   fi
-  local failed="" live=0
+  local failed="" nospace="" live=0
   if [ "$cached" -eq 0 ]; then
     if command -v "$AGY_BIN" >/dev/null; then
+      warn_low_tmp_space "${#names[@]}" list
       if [ -t 2 ]; then printf 'Measuring quota of %d accounts…' "${#names[@]}" >&2; fi
       measure_all "${names[@]}"
       failed="$MEASURE_FAILED"
+      nospace="$MEASURE_NOSPACE"
       if [ -t 2 ]; then printf '\r\033[K' >&2; fi
       live=1
     else
@@ -32,6 +34,9 @@ cmd_list() {
     fi
   fi
   print_table "$failed" "$live" "$wide" "$show_claude"
+  if [ "$live" -eq 1 ]; then
+    note_failed_tmp_space "${#names[@]}" "$failed" "$nospace" list
+  fi
   [ -z "$failed" ]
 }
 
