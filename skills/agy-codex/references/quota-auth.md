@@ -43,6 +43,15 @@ DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent agy -p "$(cat "$REPO/.agy-sessio
 ```
 Cheap pre-flight before a big batch: `agyr list` (0 tokens) shows every account's remaining 5 h / weekly %.
 
+## `agyr list` / `agyr test` show `measure failed` on many accounts at once (seen 2026-12-11)
+
+Suspect a full temp dir before blaming tokens, above all when the set of failed accounts changes from run to run (2 of 15 ok, then 10 of 15). `agyr list` and `agyr test` measure every account in parallel, each in a throwaway `HOME` under `${TMPDIR:-/tmp}`; a fresh `HOME` makes agy unpack ~1.2 MB of builtin assets (15 accounts need ~18 MB). On a full disk agy logs `failed to populate builtins: ... no space left on device` and crashes with exit 2 and empty stdout/stderr, which used to show up only as `measure failed (token expired or agy error)`. On this machine `/tmp` is a 7.6 GB tmpfs (RAM) that old Go build caches from delegated tasks (`GOCACHE=/tmp/...`) filled to 100%.
+
+- Since 2026-12-11 agyr says so itself: an early warning on stderr when the temp dir has less than 3 MB per account free, and a note after the table when failed probes logged `no space left on device` (or, with no log evidence, when the temp dir is still short of space). A dead token with plenty of space prints no such note.
+- Check: `df -h /tmp`; biggest consumers: `du -sh /tmp/* 2>/dev/null | sort -rh | head`. Go caches (`/tmp/*go-cache*`, `/tmp/go-build*`, `/tmp/*gocache*`) are safe to delete once no `go build`/`go test` runs; never delete a `.mount_*` directory (live AppImage mount). Do not delete the user's files without asking.
+- Workaround without freeing space: `mkdir -p -m 700 ~/.cache/agyr-tmp; TMPDIR=$HOME/.cache/agyr-tmp agyr list` (measured: 15/15 accounts ok while `/tmp` was full).
+- Throwaway HOMEs of interrupted runs can stay behind in `/tmp/tmp.*/.gemini/antigravity-cli/` and then still hold a token copy; look for `antigravity-oauth-token` there and remove only those older than an hour when no agyr is running.
+
 ## Stale-429 trap after account rotation or `--resume` (seen 2026-10-01, 2026-11-04/05, fixed in `agy-run` 2026-11-06)
 
 Once a conversation has hit a 429 on an earlier turn, `agy` keeps that error attached to the conversation in its DB. When `agy-run` rotates to the next account and resumes `--conversation <id>` (and on every later `agy-task run --resume` of that same conversation), the new turn runs and finishes normally — edits all files and writes a full `.result.response` — **but `agy` still writes `"status":"ERROR"`, `"finished_reason":"error"`, and the old `"error":"Individual quota reached … Resets in <same value>"` into the final `{"event":"result"}` JSON line**.
