@@ -36,7 +36,39 @@ mkdir -p "$BIN_DIR"
 for n in "${COMMANDS[@]}"; do
   printf '#!/usr/bin/env bash\nexec "%s/bin/%s" "$@"\n' "$REPO" "$n" > "$BIN_DIR/$n"
   chmod +x "$BIN_DIR/$n"
-  cat << CMD_EOF > "$BIN_DIR/$n.cmd"
+  if [ "$n" = "agy-run" ]; then
+    csc=""
+    for csc_cand in \
+      "/c/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe" \
+      "/c/Windows/Microsoft.NET/Framework/v4.0.30319/csc.exe"; do
+      if [ -x "$csc_cand" ]; then csc="$csc_cand"; break; fi
+    done
+    if [ -z "$csc" ] && command -v csc.exe >/dev/null 2>&1; then
+      csc="csc.exe"
+    fi
+
+    if [ -n "$csc" ]; then
+      rm -f "$BIN_DIR/$n.cmd"
+      script_win="$REPO/bin/$n"
+      wrapper_src="$REPO/platforms/windows/agy-run-wrapper.cs"
+      out_exe="$BIN_DIR/$n.exe"
+      cfg_cs="$(mktemp "${TMPDIR:-/tmp}/agy-run-cfg.XXXXXX.cs")"
+      if command -v cygpath >/dev/null 2>&1; then
+        script_win="$(cygpath -m "$script_win")"
+        wrapper_src="$(cygpath -w "$wrapper_src")"
+        out_exe="$(cygpath -w "$out_exe")"
+        cfg_cs_win="$(cygpath -w "$cfg_cs")"
+      else
+        cfg_cs_win="$cfg_cs"
+      fi
+      script_win_cs="${script_win//\"/\"\"}"
+      printf 'internal static partial class Program { private const string ScriptPath = @"%s"; }\n' "$script_win_cs" > "$cfg_cs"
+      MSYS2_ARG_CONV_EXCL='*' "$csc" /nologo /optimize+ /platform:anycpu "/out:$out_exe" "$wrapper_src" "$cfg_cs_win" >/dev/null
+      rm -f "$cfg_cs"
+      echo "wrote $BIN_DIR/$n -> $REPO/bin/$n"
+      echo "wrote $BIN_DIR/$n.exe -> $REPO/bin/$n"
+    else
+      cat << CMD_EOF > "$BIN_DIR/$n.cmd"
 @echo off
 rem $n for PowerShell / cmd: runs the bash script with Git Bash (avoids WSL bash.exe)
 if exist "%ProgramFiles%\\Git\\bin\\bash.exe" (
@@ -48,9 +80,27 @@ if exist "%ProgramFiles%\\Git\\bin\\bash.exe" (
 )
 exit /b %ERRORLEVEL%
 CMD_EOF
-  chmod +x "$BIN_DIR/$n.cmd"
-  echo "wrote $BIN_DIR/$n -> $REPO/bin/$n"
-  echo "wrote $BIN_DIR/$n.cmd -> $REPO/bin/$n"
+      chmod +x "$BIN_DIR/$n.cmd"
+      echo "wrote $BIN_DIR/$n -> $REPO/bin/$n"
+      echo "wrote $BIN_DIR/$n.cmd -> $REPO/bin/$n"
+    fi
+  else
+    cat << CMD_EOF > "$BIN_DIR/$n.cmd"
+@echo off
+rem $n for PowerShell / cmd: runs the bash script with Git Bash (avoids WSL bash.exe)
+if exist "%ProgramFiles%\\Git\\bin\\bash.exe" (
+  "%ProgramFiles%\\Git\\bin\\bash.exe" "$REPO/bin/$n" %*
+) else if exist "%LocalAppData%\\Programs\\Git\\bin\\bash.exe" (
+  "%LocalAppData%\\Programs\\Git\\bin\\bash.exe" "$REPO/bin/$n" %*
+) else (
+  bash "$REPO/bin/$n" %*
+)
+exit /b %ERRORLEVEL%
+CMD_EOF
+    chmod +x "$BIN_DIR/$n.cmd"
+    echo "wrote $BIN_DIR/$n -> $REPO/bin/$n"
+    echo "wrote $BIN_DIR/$n.cmd -> $REPO/bin/$n"
+  fi
 done
 
 case ":$PATH:" in

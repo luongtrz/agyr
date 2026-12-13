@@ -79,11 +79,11 @@ acct_status() {
   local n="$1" g5="$2" g5r="$3" gw="$4" gwr="$5" failed="$6" t="$7" until
   until="$(cooldown_until "$n")"
   if [[ "$failed" == *" $n "* ]]; then st="measure failed (token expired or agy error)"; sc="$R"
-  elif [ -n "$g5" ] && [ "$gw" -eq 0 ] && [ "$gwr" -gt "$t" ]; then st="weekly limit reached, $(fmt_dur $((gwr - t))) left"; sc="$R"
+  elif [ -n "$gw" ] && [ "$gw" -eq 0 ] && [ "$gwr" -gt "$t" ]; then st="weekly limit reached, $(fmt_dur $((gwr - t))) left"; sc="$R"
   elif [ "$until" -gt "$t" ]; then st="cooldown, $(fmt_dur $((until - t))) left"; sc="$R"
-  elif [ -z "$g5" ]; then st="not measured"; sc="$Y"
-  elif { [ "$g5" != -1 ] && [ "$g5r" -le "$t" ]; } || [ "$gwr" -le "$t" ]; then st="stale, past reset time"; sc="$Y"
-  elif { [ "$g5" != -1 ] && [ "$g5" -le 10 ]; } || [ "$gw" -le 10 ]; then st="low"; sc="$R"
+  elif [ -z "$gw" ]; then st="not measured"; sc="$Y"
+  elif { [ -n "$g5" ] && [ "$g5" != -1 ] && [ "$g5r" -le "$t" ]; } || [ "$gwr" -le "$t" ]; then st="stale, past reset time"; sc="$Y"
+  elif { [ -n "$g5" ] && [ "$g5" != -1 ] && [ "$g5" -le 10 ]; } || [ "$gw" -le 10 ]; then st="low"; sc="$R"
   else st="ready"; sc="$G"; fi
 }
 
@@ -297,10 +297,10 @@ print_table() {
 
   pool_accum_slot() {
     local slot="$1" slot_g5="$2" slot_g5r="$3" slot_gw="$4" slot_gwr="$5"
-    [ -n "${q_has["$slot"]:-}" ] && [[ "$failed" != *" $slot "* ]] && [ -n "$slot_g5" ] || return 0
+    [ -n "${q_has["$slot"]:-}" ] && [[ "$failed" != *" $slot "* ]] && { [ -n "$slot_g5" ] || [ -n "$slot_gw" ]; } || return 0
     if [ "$slot_g5" = -1 ]; then
       [ "$slot_gwr" -gt "$t" ] && pool_accum_metric 0 -1 0 18000 || :
-    else
+    elif [ -n "$slot_g5" ]; then
       pool_accum_metric 0 "$slot_g5" "$slot_g5r" 18000
     fi
     pool_accum_metric 1 "$slot_gw" "$slot_gwr" 604800
@@ -492,8 +492,8 @@ print_table() {
         gwr="${q_gwr["$n"]:-0}"
         at="${q_at["$n"]:-0}"
       fi
-      if [[ "$failed" == *" $n "* ]]; then g5=""; fi
-      if [ -n "$g5" ] && { [ "$oldest" -eq 0 ] || [ "$at" -lt "$oldest" ]; }; then oldest=$at; fi
+      if [[ "$failed" == *" $n "* ]]; then g5=""; gw=""; fi
+      if { [ -n "$g5" ] || [ -n "$gw" ]; } && { [ "$oldest" -eq 0 ] || [ "$at" -lt "$oldest" ]; }; then oldest=$at; fi
       acct_status "$n" "$g5" "$g5r" "$gw" "$gwr" "$failed" "$t"
       pool_accum_slot "$n" "$g5" "$g5r" "$gw" "$gwr"
 
@@ -613,8 +613,8 @@ print_table() {
         gwr="${q_gwr["$n"]:-0}"
         at="${q_at["$n"]:-0}"
       fi
-      if [[ "$failed" == *" $n "* ]]; then g5=""; fi
-      if [ -n "$g5" ] && { [ "$oldest" -eq 0 ] || [ "$at" -lt "$oldest" ]; }; then oldest=$at; fi
+      if [[ "$failed" == *" $n "* ]]; then g5=""; gw=""; fi
+      if { [ -n "$g5" ] || [ -n "$gw" ]; } && { [ "$oldest" -eq 0 ] || [ "$at" -lt "$oldest" ]; }; then oldest=$at; fi
       acct_status "$n" "$g5" "$g5r" "$gw" "$gwr" "$failed" "$t"
       pool_accum_slot "$n" "$g5" "$g5r" "$gw" "$gwr"
 

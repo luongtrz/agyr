@@ -188,4 +188,32 @@ eq "invalid AGY_RUN_MAX_PROMPT_BYTES -> exit 2" "2" "$rc"
 has "invalid AGY_RUN_MAX_PROMPT_BYTES: clear message" "must be a non-negative integer" "$out"
 eq "invalid AGY_RUN_MAX_PROMPT_BYTES: agy is never started" "0" "$(lines)"
 
+# Compatibility mode (invoked like agy: no --log, inline -p / positional prompt, --cwd, -m, -y, streams jsonl to stdout)
+setup
+out="$("$RUN" -p "inline hello" --cwd "$T/work" -m gemini-4-argon-low --output-format stream-json -y 2>"$T/run.err")"; rc=$?
+eq "compat mode (inline -p, --cwd, -m, -y): exit 0" "0" "$rc"
+first="$(sed -n 1p "$FAKE_ARGS_LOG")"
+has "compat mode: passes inline prompt" "-p inline hello" "$first"
+has "compat mode: defaults --add-dir to --cwd" "--add-dir $T/work" "$first"
+has "compat mode: passes -m model" "--model gemini-4-argon-low" "$first"
+has "compat mode: forwards -y" " -y " "$first"
+has "compat mode: streams init event to stdout" '"event":"init"' "$out"
+has "compat mode: streams result event to stdout" '"event":"result"' "$out"
+
+setup
+out="$("$RUN" "positional prompt" 2>"$T/run.err")"; rc=$?
+eq "compat mode (positional prompt, default PWD): exit 0" "0" "$rc"
+has "compat mode: passes positional prompt" "-p positional prompt" "$(sed -n 1p "$FAKE_ARGS_LOG")"
+
+# lingering child process spawned inside agy's tree must be terminated after result + agy exit
+setup
+export FAKE_LINGERING_CHILD_PID_FILE="$T/lingering.pid"
+runit; rc=$?
+unset FAKE_LINGERING_CHILD_PID_FILE
+eq "lingering child after result: exit 0" "0" "$rc"
+lingering_pid="$(cat "$T/lingering.pid" 2>/dev/null || true)"
+[ -n "$lingering_pid" ] && ! kill -0 "$lingering_pid" 2>/dev/null \
+  && pass "lingering child process was terminated before agy-run exited" \
+  || { kill -KILL "$lingering_pid" 2>/dev/null || true; fail "lingering child process was terminated before agy-run exited" "pid '$lingering_pid' still alive"; }
+
 exit 0

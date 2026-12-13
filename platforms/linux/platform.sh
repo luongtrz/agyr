@@ -26,3 +26,21 @@ platform_arg_path() { printf '%s\n' "$1"; }
 # Stop the whole process tree of agy started as bash PID $1. Windows only: on Linux the caller uses the process group,
 # so this returns 1 ("not handled").
 platform_kill_tree() { return 1; }
+
+# Terminate any remaining child processes spawned inside agy's process group/tree after agy exits.
+platform_cleanup_tree() {
+  local pid="$1" tree_id="${2:-}"
+  if [ -n "$pid" ] && kill -0 -- "-$pid" 2>/dev/null; then
+    kill -TERM -- "-$pid" 2>/dev/null || true
+    sleep 0.2
+    kill -KILL -- "-$pid" 2>/dev/null || true
+  fi
+  if [ -n "$tree_id" ] && command -v grep >/dev/null; then
+    local f p
+    for f in $(grep -alF "AGY_RUN_TREE_ID=$tree_id" /proc/[0-9]*/environ 2>/dev/null || true); do
+      p="${f#/proc/}"; p="${p%/environ}"
+      [ -n "$p" ] && [ "$p" != "$$" ] && kill -KILL "$p" 2>/dev/null || true
+    done
+  fi
+  return 0
+}

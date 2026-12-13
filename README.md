@@ -58,7 +58,7 @@ bash ~/tools/agy-acct/install.sh
 
 # Or invoke the specific platform installer directly:
 bash ~/tools/agy-acct/platforms/linux/install.sh       # Linux: symlinks into ~/.local/bin
-bash ~/tools/agy-acct/platforms/windows/install.sh     # Windows: Git Bash + .cmd wrappers into ~/.local/bin
+bash ~/tools/agy-acct/platforms/windows/install.sh     # Windows: Git Bash + .cmd / agy-run.exe wrappers into ~/.local/bin
 ```
 
 AI agents installing this repository should follow [AGENT.MCP.md](AGENT.MCP.md).
@@ -74,7 +74,7 @@ Times shown by `agyr` default to **UTC+7**, not the machine's time zone. `agyr r
 ## Platform Backends
 
 - **Linux (`file` backend):** `agy` stores its login in the token file (`~/.gemini/antigravity-cli/antigravity-oauth-token`). `agyr` and `agy-run` isolate the GNOME keyring over D-Bus (`DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent`) so `agy` reads the swapped token file instead of falling back to system keyring credentials.
-- **Windows (`wincred` backend):** `agy` stores its login in Windows Credential Manager (`gemini:antigravity`). `agyr` swaps slots directly into Credential Manager. Both Git Bash shell scripts and Windows `.cmd` wrappers are generated, allowing `agyr`, `agy-run`, and `agy-task` to be invoked directly from Git Bash, Windows PowerShell, and Command Prompt (CMD).
+- **Windows (`wincred` backend):** `agy` stores its login in Windows Credential Manager (`gemini:antigravity`). `agyr` swaps slots directly into Credential Manager. Git Bash shell scripts, `.cmd` wrappers (`agyr`, `agy-task`), and a native `agy-run.exe` wrapper (compiled with Windows' built-in `csc.exe` and attached to a `KILL_ON_JOB_CLOSE` Job Object) are generated, allowing all commands to be invoked directly from Git Bash, Windows PowerShell, and Command Prompt (CMD).
 
 ---
 
@@ -83,7 +83,7 @@ Times shown by `agyr` default to **UTC+7**, not the machine's time zone. `agyr r
 ### Daily Account Management
 
 ```bash
-agyr list                  # Show real-time quota table for all accounts (* = active; 0 tokens)
+agyr list                  # Show real-time quota table for all accounts (* = active; 0 tokens; weekly-only tiers show -)
 agyr list -w               # Show Gemini and Claude/GPT quotas, adapting to terminal width
 agyr list --claude         # Show Claude/GPT quota in the standard layout if it fits
 agyr list -c               # Display cached quota data without making API calls
@@ -103,7 +103,7 @@ agyr help [command]        # Detailed command documentation
 
 ### Automation & AI Agents
 
-- **`agy-run`**: Runs `agy` non-interactively with automatic 429 failover. When quota runs out, `agy-run` terminates the process immediately, sets account cooldown, switches to the next account whose weekly limit resets soonest, and resumes the exact same conversation.
+- **`agy-run`**: Runs `agy` non-interactively with automatic 429 failover. When quota runs out, `agy-run` terminates the process immediately, sets account cooldown, switches to the next account whose weekly limit resets soonest, and resumes the exact same conversation. Supports both structured `--prompt FILE --add-dir DIR --log FILE` mode and drop-in `agy` compatibility mode (no `--log`, inline `-p`/positional prompt, `--cwd`, `-m`, `-y`, `--output-format`, and pass-through flags), and cleans up lingering child processes on exit via `AGY_RUN_TREE_ID`.
 - **`agy-task`**: Orchestrates coding tasks in dedicated, isolated git worktrees for AI orchestrators (Claude Code, Antigravity, Gemini).
 
 ---
@@ -166,7 +166,7 @@ For complete setup instructions, see:
 - `bin/`: `agyr`, `agy-run`, `agy-task` executables.
 - `install.sh`: Unified installer (supports both local execution and `curl ... | bash` piping).
 - `platforms/linux/`: Linux platform backend (D-Bus keyring bypass, symlink installer).
-- `platforms/windows/`: Windows platform backend (`wincred`, Credential Manager helpers, Git Bash + `.cmd` wrappers).
+- `platforms/windows/`: Windows platform backend (`wincred`, Credential Manager helpers, `agy-run-wrapper.cs`, `kill-tree-env.ps1`, Git Bash + `.cmd` wrappers).
 - `skills/agy/`: AI agent skill for delegating tasks via `agy-task` and `agy-run`.
 - `templates/`: Templates used by `agy-task` (`hard-rules.txt`, `agy-task.conf.example`).
 - `docs/`: Technical reference (`reference.md`), orchestrator guide (`agent-setup.md`), and visual assets (`docs/assets/`).
