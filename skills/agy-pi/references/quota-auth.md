@@ -10,7 +10,7 @@ If a run ends with an auth failure, or `agy-run` exits **4** (login error / no a
 - Exit 4: tell the user (logging in is theirs to do) and wait.
 - Exit 5: tell the user the earliest reset time from the `agy-run` message, **in UTC+7**.
 - Exit 6: agy-run switched accounts too many times; look at `agyr list` and the log before relaunching.
-- Resume the failed task when the user confirms re-login (or once a changed token mtime + `agyr list` check confirms it).
+- Resume the same task automatically once the re-login is detected (see "Auto-continue" below); the user does not need to type "continue".
 
 Error strings that mean logged out / quota:
 - `Error: authentication required. Run 'agy' to log in, then retry.` / `"error":"authentication failed or timed out"` (`num_turns:0`, `total_tokens:0`)
@@ -59,18 +59,19 @@ Once a conversation has hit a 429 on an earlier turn, `agy` keeps that error att
 - `agy-run` ignores JSON lines for 429 rotation (so it does not falsely cool down the new account), and when `.result.status == "ERROR"` with `.result.error` starting with `"Individual quota reached"` and a **non-empty `.result.response`** (no new plain-text 429 line in that turn), `agy-run` treats it as a stale quota echo and returns **exit 0**. `agy-task` then runs the `--scope` check normally and outputs `RESULT=OK` (with `agy: status=ERROR … - agy reported ERROR - check the diff before trusting it`).
 - If another error (`stream idle timeout`, `"The stream was interrupted. Please continue…"`, etc.) happens at the end of a turn and causes `RESULT=AGY_FAILED (exit code 1)`, always check `changed files:` and `agy report:` in the summary first: if the edits and final report are already complete, verify scope/diff and run your tests instead of redoing the task; if partial edits exist, `--resume` once more.
 
-## Resume after the user re-logs in
+## Auto-continue after the user re-logs in (user, 2026-09-25)
 
-1. Run sequential multi-step work so it breaks on failure, one log per session, so a dead account never lets later sessions start:
+The user does NOT want to type "continue" after re-logging in; detect it and resume.
+1. Run multi-step work as a sequential loop that breaks on failure, one log per session, so a dead account never lets later sessions start:
    ```bash
    for t in task-a task-b task-c; do
      agy-task run --name $t --task .agy-sessions/$t.task.txt --scope '<paths>' --model gemini-4-hydrogen-high   # or: agy-run --prompt … --add-dir … --log … for read-only tasks
      rc=$?; echo "$t: exit $rc"; [ "$rc" -eq 0 ] || break
    done
    ```
-   Steps 2–5 apply only after exit 4 or 5 (`agy-task` passes agy-run's 4/5 through and keeps the worktree); `agy-run` already resumes itself when it rotates.
-2. Tell the user which session stopped and ask them to re-login / switch accounts. Note the token file's mtime (`stat -c %Y ~/.gemini/antigravity-cli/antigravity-oauth-token`; never read it). It is rewritten on every login **and on automatic token refresh** (`token.expiry` = mtime + 1 h), so a changed mtime alone does not prove a re-login — confirm with step 3.
-3. Once the user confirms (or mtime changed), confirm with `agyr list` (0 tokens) that the account is signed in and measures its own numbers; then resume only the failed session — sessions that already returned SUCCESS stay.
+   Run it via `bash` with `background: true`. Steps 2–5 apply only after exit 4 or 5 (`agy-task` passes agy-run's 4/5 through and keeps the worktree); `agy-run` already resumes itself when it rotates.
+2. Tell the user which session stopped, then **watch the token file's mtime** (`stat -c %Y ~/.gemini/antigravity-cli/antigravity-oauth-token`; never read it). It is rewritten on every login **and on automatic token refresh** (`token.expiry` = mtime + 1 h), so a changed mtime alone does not prove a re-login — confirm with step 3. Watch with a single `bash` (`background: true`) until-loop polling the mtime until it changes (or, if the mtime is already newer than the failed session's start, continue immediately). If `stat` fails, confirm with `agyr list` instead.
+3. When it changes: confirm with `agyr list` (0 tokens) that the account is signed in and measures its own numbers; then resume only the failed session — sessions that already returned SUCCESS stay.
 4. Resume: agy has `--continue`/`-c` (most recent conversation) and `--conversation <id>` (the id is in each log's first `{"event":"init",…}` line). Confirmed 2026-09-28 that a conversation survives an account switch:
    `agyr run --conversation <id> -p "Continue the task from where you stopped …" --add-dir … --model gemini-4-hydrogen-high --dangerously-skip-permissions --output-format stream-json > <task>-resume.jsonl`
    If resume errors, re-run the original prompt with a note that partial uncommitted edits may already exist in the worktree and must be finished/verified, not reverted. The worktree keeps agy's partial edits either way.

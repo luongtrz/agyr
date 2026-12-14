@@ -15,7 +15,7 @@ Read this only if `agy-task` cannot be used. It is what `agy-task run` automates
    { cat "$REPO/.agy-sessions/<task>.task.txt"; echo; \
      sed "s#<ABS_PATH>#$WT#g" ~/tools/agy-acct/templates/hard-rules.txt; } > "$REPO/.agy-sessions/<task>.txt"
    ```
-4. **Run** (via `bash` without a short `timeout`, `git status` clean in `$WT` first):
+4. **Run** (via `bash` with `background: true`, `git status` clean in `$WT` first), then wait for the completion notification:
    ```bash
    agy-run --prompt "$REPO/.agy-sessions/<task>.txt" --add-dir "$WT" --log "$REPO/.agy-sessions/<task>.jsonl" --model gemini-4-hydrogen-high
    ```
