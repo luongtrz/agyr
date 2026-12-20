@@ -14,22 +14,23 @@ quota_fetch() {
 # Measure one slot's quota in a temp HOME: does NOT touch the real token file, so it cannot break a running agy/agy-run
 # and can run in parallel. $1 = slot name, $2 = file for the raw result, $3 = name of the active account.
 measure_one() {
-  local name="$1" out="$2" act="$3" home d src rc=0
+  local name="$1" out="$2" act="$3" home d src token rc=0
   home="$(mktemp -d)"
   trap 'rm -rf "$home"' EXIT INT TERM
   d="$home/.gemini/antigravity-cli"
   mkdir -p "$d"
+  token="$d/${TOKEN##*/}"
   # the account in use is measured from the private copy taken once in measure_all_parallel, never from the live file
   if [ "$name" = "$act" ] && [ -n "$LIVE_SNAP" ]; then src="$LIVE_SNAP"; else src="$ACCTS/$name.token"; fi
-  cp "$src" "$d/antigravity-oauth-token"; chmod 600 "$d/antigravity-oauth-token"
+  cp "$src" "$token"; chmod 600 "$token"
   # keep the same installation_id so Google sees the same agy installation
   if [ -f "$AGY_HOME/installation_id" ]; then cp "$AGY_HOME/installation_id" "$d/installation_id"; fi
   "$PROBE_FN" "$home" "$d" "$name" >"$out" 2>/dev/null || rc=$?
   # agy may have refreshed the token itself: write it back to the slot (for the active account the real token file is the source of truth),
   # but only if it is still the same account: whatever else is in that file must never replace a slot
-  if [ "$name" != "$act" ] && [ -s "$d/antigravity-oauth-token" ] && ! cmp -s "$d/antigravity-oauth-token" "$ACCTS/$name.token" \
-    && [ "$(ident_of "$d/antigravity-oauth-token")" = "$(ident_of "$ACCTS/$name.token")" ]; then
-    atomic_cp "$d/antigravity-oauth-token" "$ACCTS/$name.token"
+  if [ "$name" != "$act" ] && [ -s "$token" ] && ! cmp -s "$token" "$ACCTS/$name.token" \
+    && [ "$(ident_of "$token")" = "$(ident_of "$ACCTS/$name.token")" ]; then
+    atomic_cp "$token" "$ACCTS/$name.token"
   fi
   return "$rc"
 }

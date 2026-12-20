@@ -3,6 +3,38 @@
 TEST_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$TEST_DIR/lib.sh"
 
+echo "== Linux compatibility"
+PLATFORM="$TEST_DIR/../platforms/linux/platform.sh"
+COMPAT_DIR="$(mktemp -d)"; TMPS+=("$COMPAT_DIR")
+cat >"$COMPAT_DIR/uname" <<'EOF'
+#!/usr/bin/env bash
+echo "${TEST_UNAME:-Linux}"
+EOF
+chmod +x "$COMPAT_DIR/uname"
+platform_env() {
+  PATH="$COMPAT_DIR:$PATH" TEST_UNAME="$1" bash -uc '
+    . "$1"
+    printf "%s\n" "${PLATFORM_ENV_KEYRING[@]}"
+  ' _ "$PLATFORM"
+}
+eq "Linux injects unreachable D-Bus address" "DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent" "$(platform_env Linux)"
+eq "non-Linux does not inject D-Bus address" "" "$(platform_env Darwin)"
+eq "Linux respects explicit D-Bus override" "" "$(DBUS_SESSION_BUS_ADDRESS=custom platform_env Linux)"
+eq "Linux respects empty D-Bus override" "" "$(DBUS_SESSION_BUS_ADDRESS= platform_env Linux)"
+
+export AGY_HOME="$COMPAT_DIR/home"; mkdir -p "$AGY_HOME"
+new="$AGY_HOME/antigravity-oauth-token"
+legacy="$AGY_HOME/antigravity-oauth-token-unified"
+printf 'new-token\n' >"$new"
+printf 'legacy-token\n' >"$legacy"
+"$ACCT" save preferred >/dev/null
+eq "token lookup prefers the new filename" "yes" "$(cmp -s "$new" "$AGY_HOME/accounts/preferred.token" && echo yes || echo no)"
+rm "$new"
+"$ACCT" save fallback >/dev/null
+eq "token lookup falls back to the legacy filename" "yes" "$(cmp -s "$legacy" "$AGY_HOME/accounts/fallback.token" && echo yes || echo no)"
+"$ACCT" use preferred >/dev/null
+eq "legacy path remains the write target" "yes" "$(cmp -s "$legacy" "$AGY_HOME/accounts/preferred.token" && [ ! -e "$new" ] && echo yes || echo no)"
+
 echo "== run / keyring (agy >= 1.2.14)"
 setup
 "$ACCT" run -p hello >/dev/null 2>&1

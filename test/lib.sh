@@ -14,6 +14,7 @@ export AGYR_BACKEND=file AGYR_CRED_HELPER="$HERE/fake-cred" AGY_CRED_TARGET="agy
 export TZ=UTC-7
 export AGY_NOW=1000000
 unset FAKE_CRED_FILE AGY_HOME AGY_RUN AGY_RUN_MAX_SWITCH AGY_RUN_MAX_PROMPT_BYTES
+unset DBUS_SESSION_BUS_ADDRESS
 
 # Drop caller-supplied fake state so each section starts from the same clean environment.
 while IFS= read -r env_name; do
