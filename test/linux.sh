@@ -21,6 +21,8 @@ eq "Linux injects unreachable D-Bus address" "DBUS_SESSION_BUS_ADDRESS=unix:path
 eq "non-Linux does not inject D-Bus address" "" "$(platform_env Darwin)"
 eq "Linux respects explicit D-Bus override" "" "$(DBUS_SESSION_BUS_ADDRESS=custom platform_env Linux)"
 eq "Linux respects empty D-Bus override" "" "$(DBUS_SESSION_BUS_ADDRESS= platform_env Linux)"
+eq "Linux bypasses the default desktop D-Bus socket" "DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent" "$(DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$UID/bus" platform_env Linux)"
+eq "Linux bypasses the XDG desktop D-Bus socket" "DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent" "$(XDG_RUNTIME_DIR=/tmp/test-runtime DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/test-runtime/bus platform_env Linux)"
 
 export AGY_HOME="$COMPAT_DIR/home"; mkdir -p "$AGY_HOME"
 new="$AGY_HOME/antigravity-oauth-token"

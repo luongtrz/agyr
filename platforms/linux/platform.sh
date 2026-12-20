@@ -6,8 +6,14 @@
 # session bus agy falls back to the token file in its HOME, so every agy started by agyr or agy-run gets this unreachable
 # bus address.
 PLATFORM_ENV_KEYRING=()
-if [ "$(uname -s)" = Linux ] && [ -z "${DBUS_SESSION_BUS_ADDRESS+x}" ]; then
-  PLATFORM_ENV_KEYRING=(DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent)
+if [ "$(uname -s)" = Linux ]; then
+  # Desktop sessions normally export this socket automatically. Treat it as the
+  # default so agy uses the token file; preserve custom addresses, including empty ones.
+  if [ -z "${DBUS_SESSION_BUS_ADDRESS+x}" ] ||
+    [ "$DBUS_SESSION_BUS_ADDRESS" = "unix:path=/run/user/$UID/bus" ] ||
+    { [ -n "${XDG_RUNTIME_DIR:-}" ] && [ "$DBUS_SESSION_BUS_ADDRESS" = "unix:path=$XDG_RUNTIME_DIR/bus" ]; }; then
+    PLATFORM_ENV_KEYRING=(DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent)
+  fi
 fi
 # Git Bash argument conversion does not exist here, so nothing has to be excluded from it (see platforms/windows/platform.sh).
 PLATFORM_ENV_NOCONV_ALL=()
