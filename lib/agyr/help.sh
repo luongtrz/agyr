@@ -46,6 +46,8 @@ EOF
 IMPORTANT: agy 1.2.14+ keeps its login in the OS keyring and ignores the token file, so a plain 'agy' always uses the
 account stored there, whatever 'agyr use' selected. Start agy with plain 'agyr' (same as 'agyr run'; 'agyr -c' continues the last conversation) to use
 the selected account. 'agyr list' and agy-run already take care of this themselves.
+On agy 1.6.1+, interactive login writes antigravity-oauth-token-unified (agyr reads whichever of antigravity-oauth-token
+and antigravity-oauth-token-unified is newer; 'agyr use' writes the old name and removes the unified file).
 EOF
   fi
   cat <<'EOF'
@@ -66,7 +68,8 @@ help_for() {
     save) cat <<'EOF'
 Usage: agyr save <name>
 
-Save the login currently in use (the token file ~/.gemini/antigravity-cli/antigravity-oauth-token) as slot <name> and
+Save the login currently in use (the newer of ~/.gemini/antigravity-cli/antigravity-oauth-token and
+~/.gemini/antigravity-cli/antigravity-oauth-token-unified) as slot <name> and
 make <name> the active account. <name> may contain letters, digits, '-' and '_'.
 
 Run it once per account after logging in with 'agyr', and again after every manual re-login.

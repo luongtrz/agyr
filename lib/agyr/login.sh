@@ -1,7 +1,19 @@
 live_load() {
   LIVE=""
   case "$BACKEND" in
-    file) if [ -f "$TOKEN" ]; then LIVE="$TOKEN"; fi ;;
+    file)
+      if [ -f "$TOKEN" ] && [ -f "$TOKEN_UNIFIED" ]; then
+        if [ "$TOKEN_UNIFIED" -nt "$TOKEN" ]; then
+          LIVE="$TOKEN_UNIFIED"
+        else
+          LIVE="$TOKEN"
+        fi
+      elif [ -f "$TOKEN" ]; then
+        LIVE="$TOKEN"
+      elif [ -f "$TOKEN_UNIFIED" ]; then
+        LIVE="$TOKEN_UNIFIED"
+      fi
+      ;;
     wincred)
       [ -n "$LIVE_TMP" ] || LIVE_TMP="$(mktemp -d)"
       rm -f "$LIVE_TMP/live"
@@ -20,7 +32,11 @@ live_load() {
 # install file $1 as the login in use
 live_put() {
   case "$BACKEND" in
-    file) atomic_cp "$1" "$TOKEN" || die "cannot write the login ($TOKEN)"; LIVE="$TOKEN" ;;
+    file)
+      atomic_cp "$1" "$TOKEN" || die "cannot write the login ($TOKEN)"
+      rm -f "$TOKEN_UNIFIED"
+      LIVE="$TOKEN"
+      ;;
     wincred)
       "$CRED_HELPER" write "$1" || die "cannot write the login to Credential Manager"
       # LIVE now mirrors what was just written
@@ -33,7 +49,7 @@ live_put() {
 # remove the login in use (only to undo a measurement that started with no login at all)
 live_clear() {
   case "$BACKEND" in
-    file) rm -f "$TOKEN" ;;
+    file) rm -f "$TOKEN" "$TOKEN_UNIFIED" ;;
     wincred) "$CRED_HELPER" delete || [ $? -eq 3 ] ;;
   esac
   LIVE=""

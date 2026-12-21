@@ -20,6 +20,7 @@ export LC_TIME=C # so %p is always AM/PM, regardless of the machine's language
 AGY_HOME="${AGY_HOME:-$HOME/.gemini/antigravity-cli}"
 AGY_BIN="${AGY_BIN:-agy}"
 TOKEN="$AGY_HOME/antigravity-oauth-token"
+TOKEN_UNIFIED="$AGY_HOME/antigravity-oauth-token-unified"
 ACCTS="$AGY_HOME/accounts"
 STATE="$ACCTS/state.json"
 DEFAULT_COOLDOWN=18000 # 5h, used when "Resets in" cannot be parsed
@@ -44,12 +45,12 @@ case "${AGYR_BACKEND:-auto}" in
   *) die "AGYR_BACKEND must be file or wincred (got '$AGYR_BACKEND')" 2 ;;
 esac
 CRED_HELPER="${AGYR_CRED_HELPER:-$SELF_DIR/../platforms/windows/cred.sh}"
-if [ "$BACKEND" = wincred ]; then TOKEN_WHERE="Credential Manager entry ${AGY_CRED_TARGET:-gemini:antigravity}"; else TOKEN_WHERE="$TOKEN"; fi
+if [ "$BACKEND" = wincred ]; then TOKEN_WHERE="Credential Manager entry ${AGY_CRED_TARGET:-gemini:antigravity}"; else TOKEN_WHERE="$TOKEN or $TOKEN_UNIFIED"; fi
 
 # --- the login in use ("live") ---------------------------------------------------------------------------------------
 # LIVE = path of a readable copy of the login agy is using now, empty if there is none. Set by live_load, which must run
 # in the main shell (not in $(...)), and again after anything that changes the login. With the file backend LIVE is the
-# token file itself; with wincred it is an export of the Credential Manager entry into a private temp dir.
+# newer of $TOKEN and $TOKEN_UNIFIED; with wincred it is an export of the Credential Manager entry into a private temp dir.
 LIVE="" LIVE_TMP="" LIVE_SNAP="" LOCK_HELD=0 RESTORE_KIND="" RESTORE_FILE=""
 LOCKDIR="$ACCTS/.swap.lock"
 . "$SELF_DIR/../lib/agyr/login.sh" # also installs the EXIT / INT / TERM traps (on_exit)
