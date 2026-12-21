@@ -50,7 +50,7 @@ out="$("$ACCT" save pick-tie 2>&1)"; rc=$?
 eq "both exist (same mtime): save exit 0" "0" "$rc"
 eq "both exist (same mtime): slot holds old content" "$(cat "$old")" "$(cat "$AGY_HOME/accounts/pick-tie.token")"
 
-# 3. agyr use <slot> with both files present: old name has slot content, unified file is gone
+# 3. agyr use <slot> with both files present: both names end up with the slot's content
 setup
 old="$AGY_HOME/antigravity-oauth-token"
 uni="$AGY_HOME/antigravity-oauth-token-unified"
@@ -61,7 +61,7 @@ touch -t 202601011205 "$uni"
 out="$("$ACCT" use acc3 2>&1)"; rc=$?
 eq "use with both files: exit 0" "0" "$rc"
 eq "use with both files: old name has acc3 content" "$(cat "$AGY_HOME/accounts/acc3.token")" "$(cat "$old")"
-eq "use with both files: unified file is removed" "no" "$(exists "$uni")"
+eq "use with both files: unified file has acc3 content too" "$(cat "$AGY_HOME/accounts/acc3.token")" "$(cat "$uni")"
 
 # 4. agyr use with unified file: refreshed token writes back to its own slot; unknown token overwrites no slot and is backed up
 setup
@@ -77,7 +77,7 @@ utok acc2 "at-acc2-refreshed" >"$uni"
 "$ACCT" use acc3 >/dev/null
 eq "use (unified refresh): acc2 slot updated with refreshed access_token" "at-acc2-refreshed" "$(jq -r .token.access_token "$AGY_HOME/accounts/acc2.token")"
 eq "use (unified refresh): acc1 slot untouched" "at-acc1" "$(jq -r .token.access_token "$AGY_HOME/accounts/acc1.token")"
-eq "use (unified refresh): unified file removed" "no" "$(exists "$uni")"
+eq "use (unified refresh): unified file has acc3 content" "$(cat "$AGY_HOME/accounts/acc3.token")" "$(cat "$uni")"
 eq "use (unified refresh): old name has acc3 content" "$(cat "$AGY_HOME/accounts/acc3.token")" "$(cat "$old")"
 
 rm -f "$old"
@@ -87,7 +87,7 @@ eq "use (unified unknown): acc1 slot untouched" "at-acc1" "$(jq -r .token.access
 eq "use (unified unknown): acc3 slot untouched" "at-acc3" "$(jq -r .token.access_token "$AGY_HOME/accounts/acc3.token")"
 eq "use (unified unknown): acc2 slot untouched" "rt-acc2" "$(jq -r .token.refresh_token "$AGY_HOME/accounts/acc2.token")"
 eq "use (unified unknown): unknown token backed up to .last-token.bak" "at-brandnew" "$(jq -r .token.access_token "$AGY_HOME/accounts/.last-token.bak")"
-eq "use (unified unknown): unified file removed" "no" "$(exists "$uni")"
+eq "use (unified unknown): unified file has acc2 content" "$(cat "$AGY_HOME/accounts/acc2.token")" "$(cat "$uni")"
 eq "use (unified unknown): old name has acc2 content" "$(cat "$AGY_HOME/accounts/acc2.token")" "$(cat "$old")"
 
 # 5a. agyr del of active account leaves neither file (both present, unified newer and matching active)
@@ -170,6 +170,21 @@ out_u="$("$ACCT" list -c 2>&1)"; rc=$?
 eq "only unified (unsaved): agyr list -c exit 0" "0" "$rc"
 hasnt "only unified (unsaved): no * on saved accounts" "* acc" "$out_u"
 has "only unified (unsaved): warns that login matches no slot" "matches no slot" "$out_u"
+
+# 7b. agyr use with only the old name (and the unified-session marker): the unified file is created with the same content,
+# the marker is left alone; and then the unified file is what agyr sees as live (agy ignores the old name once the marker exists)
+setup
+old="$AGY_HOME/antigravity-oauth-token"
+uni="$AGY_HOME/antigravity-oauth-token-unified"
+mark="$AGY_HOME/antigravity-oauth-token-unified-session"
+rm -f "$old" "$uni"; : >"$mark"
+"$ACCT" use acc2 >/dev/null
+eq "use (marker, no unified yet): old name has acc2 content" "$(cat "$AGY_HOME/accounts/acc2.token")" "$(cat "$old")"
+eq "use (marker, no unified yet): unified file created with acc2 content" "$(cat "$AGY_HOME/accounts/acc2.token")" "$(cat "$uni")"
+eq "use (marker, no unified yet): marker untouched" "yes" "$(exists "$mark")"
+"$ACCT" use acc3 >/dev/null
+eq "use again: both names switch to acc3" "$(cat "$AGY_HOME/accounts/acc3.token")|$(cat "$AGY_HOME/accounts/acc3.token")" "$(cat "$old")|$(cat "$uni")"
+eq "use again: agyr active reports acc3" "acc3" "$("$ACCT" active)"
 
 # 8. Help text mentions the unified file
 has "agyr help mentions unified file" "antigravity-oauth-token-unified" "$("$ACCT" help)"

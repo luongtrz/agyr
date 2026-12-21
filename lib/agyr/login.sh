@@ -33,8 +33,11 @@ live_load() {
 live_put() {
   case "$BACKEND" in
     file)
+      # agy >= 1.6.1 reads ONLY the unified file once ${TOKEN_UNIFIED}-session exists (interactive and headless alike) and
+      # ignores the old name; without that marker it reads only the old name. A slot's content works under either name, so
+      # write both and every mode sees the selected account.
       atomic_cp "$1" "$TOKEN" || die "cannot write the login ($TOKEN)"
-      rm -f "$TOKEN_UNIFIED"
+      atomic_cp "$1" "$TOKEN_UNIFIED" || die "cannot write the login ($TOKEN_UNIFIED)"
       LIVE="$TOKEN"
       ;;
     wincred)

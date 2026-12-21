@@ -54,7 +54,7 @@ eq "rotate: whole pool on cooldown does not switch the token" "tok-acc1" "$(cat 
 "$ACCT" rotate xyz >/dev/null 2>&1; eq "rotate: invalid duration -> error" "1" "$?"
 
 setup
-rm -f "$AGY_HOME/accounts/state.json" "$AGY_HOME/antigravity-oauth-token"
+rm -f "$AGY_HOME/accounts/state.json" "$AGY_HOME/antigravity-oauth-token" "$AGY_HOME/antigravity-oauth-token-unified"
 "$ACCT" rotate >/dev/null 2>&1; eq "rotate: no active account -> error" "1" "$?"
 
 exit 0

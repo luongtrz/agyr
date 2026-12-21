@@ -79,7 +79,7 @@ eq "login failure as the result event's error: account is not switched" "acc1" "
 unset FAKE_AUTH_RESULT
 
 setup
-rm -f "$AGY_HOME/accounts/state.json" "$AGY_HOME/antigravity-oauth-token"
+rm -f "$AGY_HOME/accounts/state.json" "$AGY_HOME/antigravity-oauth-token" "$AGY_HOME/antigravity-oauth-token-unified"
 runit; rc=$?
 eq "no active account -> exit 4" "4" "$rc"
 eq "agy is not run when there is no active account" "0" "$(lines)"
@@ -171,7 +171,7 @@ eq "oversized prompt with locked active and rest on cooldown -> exit 2 (not 5)" 
 
 setup
 head -c 200000 /dev/zero | tr '\0' 'x' >"$T/big.txt"
-rm -f "$AGY_HOME/accounts/state.json" "$AGY_HOME/antigravity-oauth-token"
+rm -f "$AGY_HOME/accounts/state.json" "$AGY_HOME/antigravity-oauth-token" "$AGY_HOME/antigravity-oauth-token-unified"
 "$RUN" --prompt "$T/big.txt" --add-dir "$T/work" --log "$T/run.jsonl" 2>/dev/null; rc=$?
 eq "oversized prompt with no active account -> exit 2 (not 4)" "2" "$rc"
 

@@ -46,8 +46,9 @@ EOF
 IMPORTANT: agy 1.2.14+ keeps its login in the OS keyring and ignores the token file, so a plain 'agy' always uses the
 account stored there, whatever 'agyr use' selected. Start agy with plain 'agyr' (same as 'agyr run'; 'agyr -c' continues the last conversation) to use
 the selected account. 'agyr list' and agy-run already take care of this themselves.
-On agy 1.6.1+, interactive login writes antigravity-oauth-token-unified (agyr reads whichever of antigravity-oauth-token
-and antigravity-oauth-token-unified is newer; 'agyr use' writes the old name and removes the unified file).
+On agy 1.6.1+, interactive login writes antigravity-oauth-token-unified, and once antigravity-oauth-token-unified-session
+exists agy reads only that file (before that, only antigravity-oauth-token). agyr reads whichever of the two is newer, and
+'agyr use' writes the selected login to both.
 EOF
   fi
   cat <<'EOF'
