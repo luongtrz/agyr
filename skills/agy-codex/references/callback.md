@@ -10,7 +10,7 @@ For a read-only `agy-run` job:
 python3 "${AGY_SKILL_DIR:-$HOME/.agents/skills/agy-codex}/scripts/agy_callback.py" \
   --name <task> --repo "$REPO" --result "$REPO/.agy-sessions/<task>.jsonl" -- \
   agy-run --prompt "$REPO/.agy-sessions/<task>.txt" --add-dir "$REPO" \
-    --log "$REPO/.agy-sessions/<task>.jsonl" --model gemini-4-hydrogen-high
+    --log "$REPO/.agy-sessions/<task>.jsonl" --model gemini-helium-high
 ```
 
 For an implementation job, use the same helper with `--result "$REPO/.agy-sessions/<task>.summary.txt"` and the usual `agy-task run --name <task> --task ... --scope ... --model ...` command. `--repo` must be the main checkout whose `.agy-sessions` contains that summary. The helper only accepts `agy-run` and `agy-task`; it does not add HARD RULES or verify scope on their behalf.

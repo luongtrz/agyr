@@ -17,7 +17,7 @@ Read this only if `agy-task` cannot be used. It is what `agy-task run` automates
    ```
 4. **Run** (via `shell` with `background: true`, `git status` clean in `$WT` first), then wait for the completion notification:
    ```bash
-   agy-run --prompt "$REPO/.agy-sessions/<task>.txt" --add-dir "$WT" --log "$REPO/.agy-sessions/<task>.jsonl" --model gemini-4-hydrogen-high
+   agy-run --prompt "$REPO/.agy-sessions/<task>.txt" --add-dir "$WT" --log "$REPO/.agy-sessions/<task>.jsonl" --model gemini-helium-high
    ```
 5. **Verify yourself** in `$WT` (status, diff, build/lint/tests); then clean up: `rm -f .agy-sessions/<task>*.txt`, keep the log, `git worktree remove` + delete the branch.
 

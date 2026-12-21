@@ -174,7 +174,7 @@ Sending "Hi" to 3 account(s): one real request each, so it uses a little quota..
 Measured at 05/10/2026 02:19 PM   (GEMINI 5H = before>after; RESETS = end of the account's current 5-hour window; "(was ...)" = it moved because of the Hi)
 ```
 
-Each account has its quota measured (0 tokens), receives one `agy -p Hi` request (`--model gemini-4-hydrogen-low`, the lowest-effort variant of the Hydrogen model agy tasks use), and is measured again. The table shows the response or error, the 5-hour quota before and after, and the reset time with `(was ...)` if the request shifted the reset window. Quota-only Argon columns appear for accounts that still report those limits.
+Each account has its quota measured (0 tokens), receives one `agy -p Hi` request (`--model gemini-4-hydrogen-low`, the lowest-effort variant of Hydrogen, which shares the Gemini Models quota with the Helium model agy tasks use), and is measured again. The table shows the response or error, the 5-hour quota before and after, and the reset time with `(was ...)` if the request shifted the reset window. Quota-only Argon columns appear for accounts that still report those limits.
 
 - **Spends real quota:** one request per tested account by default and two with `-w`.
 - **Purpose:** trigger the 5-hour countdown window across accounts simultaneously. Note that the hypothesis "the 5-hour window starts on the first request" is unverified in official documentation; check whether `RESETS` prints `(was ...)` on a 100% account to see if the window moved.
@@ -259,9 +259,9 @@ Remaining limitation: parallel `agy-run` processes still share one live token fi
 ### Typical workflow
 
 1. Write the task specification to a file (e.g. `.agy-sessions/x.task.txt`).
-2. Run `agy-task run --name x --task .agy-sessions/x.task.txt --scope 'paths' --model gemini-4-hydrogen-high` in the background.
+2. Run `agy-task run --name x --task .agy-sessions/x.task.txt --scope 'paths' --model gemini-helium-high` in the background.
 3. Read `.agy-sessions/x.summary.txt` and inspect `git diff` in `.worktrees/agy-x`.
-4. For a correction round: write a follow-up task file and run `agy-task run --name x --resume --task fix.txt --scope 'paths' --model gemini-4-hydrogen-high` (resumes the same conversation from the last `init` event in `.agy-sessions/x.jsonl` and implies `--reuse-worktree --no-setup`).
+4. For a correction round: write a follow-up task file and run `agy-task run --name x --resume --task fix.txt --scope 'paths' --model gemini-helium-high` (resumes the same conversation from the last `init` event in `.agy-sessions/x.jsonl` and implies `--reuse-worktree --no-setup`).
 5. Commit verified changes and integrate into the target branch.
 6. Clean up with `agy-task rm x -f`.
 
@@ -372,7 +372,7 @@ Runs 1350+ checks using fake tokens and `test/fake-agy` (emulating `init`, `429`
 
 - Running `agy` processes keep their initial token in memory; `agy-run` always kills and resumes the conversation rather than hot-swapping tokens.
 - `agy-run` only triggers a quota switch on plain-text `error: Individual quota reached …` or `AGY_ERROR: … RESOURCE_EXHAUSTED (code 429)` lines. When a conversation that previously hit 429 is resumed, `agy` still echoes the old quota error inside the final `{"event":"result"}` JSON (`status: "ERROR"`, `error: "Individual quota reached …"`) even when the resumed turn completed normally; `agy-run` ignores JSON lines so it does not switch accounts falsely, and returns exit `0` when `.result.response` is non-empty (or exit `1` if `response` is empty).
-- `503 No capacity` errors are not switched automatically by `agy-run`; follow `skills/agy/references/503-fallback.md` (no model fallback: retry once on `gemini-4-hydrogen-high`, then stop and tell the user).
+- `503 No capacity` errors are not switched automatically by `agy-run`; follow `skills/agy/references/503-fallback.md` (no model fallback: retry once on `gemini-helium-high`, then stop and tell the user).
 - Parallel `agy-run` processes share one pool best-effort (see above).
 - **`measure failed` on many accounts at once (Linux):** on the `file` backend, `agyr list` and `agyr test` measure every account in parallel, each in a throwaway `HOME` under `${TMPDIR:-/tmp}` (~3 MB per account for unpacked builtin assets, logs, and sqlite files). When `/tmp` (often a small `tmpfs`) is nearly full, `agy` fails with `no space left on device` in its own log and exits silently with code `2`, producing `measure failed` on random subsets of accounts. `agyr` prints an early warning on stderr before measuring when free space is below 3 MB per account, and after the table prints a note stating how many accounts failed due to `no space left on device` (confirming it is not a token problem); free space in `/tmp` or point `TMPDIR` at an existing directory on a real disk (`mkdir -p ~/.cache/agyr-tmp && TMPDIR=~/.cache/agyr-tmp agyr list`).
 - **Windows:** the `wincred` backend is tested against `test/fake-cred`; because each Credential Manager read/write spawns PowerShell (~1 s), `agyr list` measures accounts sequentially rather than in parallel, and you should not sign in manually while `agyr list` or `agyr use` is running.

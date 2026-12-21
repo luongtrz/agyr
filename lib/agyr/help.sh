@@ -251,8 +251,8 @@ shows the reset time after the call and, when the call moved it, "(was hh:mm)" w
 account that had not been used, the Hi did not start a new window.
 
 For each account it measures the quota (0 tokens), sends one "Hi" with 'agy -p Hi' on gemini-4-hydrogen-low (the lowest-effort
-variant of the Hydrogen model agy tasks use; no tools, empty temporary directory, nothing of yours is read), then measures
-again. With -w, it also sends "Hi" on claude-sonnet-5-5-low to every tested account (2 real requests per account).
+variant of Hydrogen, which shares the Gemini Models quota with the Helium model agy tasks use; no tools, empty temporary
+directory, nothing of yours is read), then measures again. With -w, it also sends "Hi" on claude-sonnet-5-5-low to every tested account (2 real requests per account).
 The table shows the reply (or the error), the 5-hour % before>after and the reset time. With -w it also shows
 CLAUDE 5H and CLAUDE RESETS for every account (and accounts that have Gemini 4 Argon in their quota get the ARGON columns).
 The accounts are handled like in 'agyr list' (in parallel on Linux, one after the other on Windows), the login in use is

@@ -11,7 +11,7 @@ eq "immediate success: exit 0" "0" "$rc"
 eq "runs only once" "1" "$(lines)"
 has "uses the acc1 token" "tok-acc1|" "$(cat "$FAKE_ARGS_LOG")"
 has "passes --add-dir" "--add-dir $T/work" "$(cat "$FAKE_ARGS_LOG")"
-has "passes --model gemini-4-hydrogen-high" "--model gemini-4-hydrogen-high" "$(cat "$FAKE_ARGS_LOG")"
+has "passes --model gemini-helium-high" "--model gemini-helium-high" "$(cat "$FAKE_ARGS_LOG")"
 has "passes --dangerously-skip-permissions" "--dangerously-skip-permissions" "$(cat "$FAKE_ARGS_LOG")"
 
 setup

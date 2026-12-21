@@ -22,7 +22,7 @@ AGY_BIN="${AGY_BIN:-agy}"
 AGY_ACCT="${AGY_ACCT:-$(dirname "$(readlink -f "$0")")/agyr}"
 POLL="${AGY_RUN_POLL:-1}"
 MAX_SWITCH="${AGY_RUN_MAX_SWITCH:-10}"
-MODEL="gemini-4-hydrogen-high"
+MODEL="gemini-helium-high"
 # The platform layer (platforms/linux/ or platforms/windows/) holds the keyring bypass, the process-group helpers and the Git Bash quirks.
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) PLATFORM=windows ;; *) PLATFORM=linux ;; esac
 . "$(dirname "$(readlink -f "$0")")/../platforms/$PLATFORM/platform.sh"
@@ -66,7 +66,7 @@ Usage: agy-run --prompt FILE --add-dir DIR --log FILE.jsonl [--model M] [--conve
   --prompt FILE       file containing the task prompt
   --add-dir DIR       directory agy may work in (always pass it; for code changes use a dedicated git worktree)
   --log FILE          stream-json log of the run (keep it as an audit trail)
-  --model M           model to use (default gemini-4-hydrogen-high)
+  --model M           model to use (default gemini-helium-high)
   --conversation ID   resume an earlier conversation instead of starting fresh
 
 agy runs with --dangerously-skip-permissions --output-format stream-json. It never runs on a locked
