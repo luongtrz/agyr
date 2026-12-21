@@ -52,9 +52,14 @@ Suspect a full temp dir before blaming tokens, above all when the set of failed 
 - Workaround without freeing space: `mkdir -p -m 700 ~/.cache/agyr-tmp; TMPDIR=$HOME/.cache/agyr-tmp agyr list` (measured: 15/15 accounts ok while `/tmp` was full).
 - Throwaway HOMEs of interrupted runs can stay behind in `/tmp/tmp.*/.gemini/antigravity-cli/` and then still hold a token copy; look for `antigravity-oauth-token` there and remove only those older than an hour when no agyr is running.
 
-## `agyr save` says `no login yet` right after a login (agy >= 1.6.1, seen 2026-12-21)
+## `agyr save` says `no login yet`, or plain `agyr` / `agy-run` shows the login screen (agy >= 1.6.1, seen 2026-12-21)
 
-agy 1.6.1 writes an interactive login to `~/.gemini/antigravity-cli/antigravity-oauth-token-unified` and no longer keeps `antigravity-oauth-token`. agyr (since commit a2b877a) reads whichever of the two files is newer, so `agyr save`, `agyr active`, `agyr list` and `agyr use` work with either; `agyr use` writes the old name and deletes the unified file. Headless agy (`agy-run`, `agy usage --json`) still reads the OLD name and prefers it when both exist; a slot-format file under the unified name does NOT log in, so never copy a slot there. With an older agyr checkout the workaround is `cp ~/.gemini/antigravity-cli/antigravity-oauth-token-unified ~/.gemini/antigravity-cli/antigravity-oauth-token` (the user runs it; never print or read either file), then `agyr save <name>`. This is probably also why the live token file seemed to vanish after agy updates on 2026-11-23 and 2026-12-04 (not proven).
+agy 1.6.1 writes an interactive login to `~/.gemini/antigravity-cli/antigravity-oauth-token-unified` and creates the marker `antigravity-oauth-token-unified-session` next to it. **Once that marker exists, agy (the interactive UI AND headless runs, so `agy-run` too) reads ONLY the unified file and ignores `antigravity-oauth-token`; without the marker (fresh or throwaway HOMEs, which is what `agyr list` measures in) it reads only the old name.** Slot content works under either name. Since 2026-12-21 agyr reads whichever of the two files is newer and `agyr use` writes the selected slot to BOTH names, so every mode sees the same account; the marker is never touched.
+
+- Symptom with an older agyr: `agyr save` dies with `no login yet` right after a login (only the unified file exists), or, with the first 2026-12-21 version (it deleted the unified file in `agyr use`), plain `agyr` / `agy-run` ends at the login screen / exit 4 after `agyr use` (`log/cli-*.log`: `You are not logged into Antigravity`, no `keyringAuth: loaded` line). Fix: update the repo, then `agyr use <name>` again.
+- By hand (the user runs it; never print or read either file): `cp ~/.gemini/antigravity-cli/antigravity-oauth-token ~/.gemini/antigravity-cli/antigravity-oauth-token-unified` (or the other direction when only the unified file exists), then `agyr save <name>`.
+- Never test login-file behaviour only in a throwaway HOME: it has no marker and behaves differently from the user's real HOME. Copy the marker too.
+- This is probably also why the live token file seemed to vanish after agy updates on 2026-11-23 and 2026-12-04 (not proven).
 
 ## Stale-429 trap after account rotation or `--resume` (seen 2026-10-01, 2026-11-04/05, fixed in `agy-run` 2026-11-06)
 
