@@ -26,8 +26,8 @@ Without `--add-dir`, agy does NOT operate on the shell's cwd — `--sandbox` and
 
 ## Why quota burns fast (traced 2026-09-25 from `~/.gemini/antigravity-cli/conversations/*.db` `gen_metadata`)
 Every tool call is one model request that resends the whole conversation context. Baseline ~20k tokens even for a 1-turn prompt; long sessions reach the 256k context ceiling and then cost ~250k tokens *per tool call*. Worst observed: one conversation bundling 6 bugs = 437 requests, 56.5M context tokens; 21–24/09 total ≈ 4.4k requests / 455M context tokens. Aggravators: bundling many tasks into one session, repeatedly viewing/editing huge files (2000+ line locale JSON or service files), ~10 overlapping sessions in parallel. So:
-- **One small task per session.** Never bundle several bugs/features into one prompt.
-- **Point to exact files/lines** so agy doesn't explore or re-read big files; say which verify commands Claude already ran.
+- **One coherent task per session.** A feature, a refactor or a few closely related fixes is fine (loosened 2026-12-22); never bundle unrelated bugs/features (the 6-bug conversation above is the cost to avoid).
+- **Exact files/lines are optional now** (agy may explore), but name known hot spots and huge files to stay out of, so it doesn't re-read them; say which verify commands Claude already ran.
 - Consider `--print-timeout` to cap runaway sessions. In agy >= 1.5.0, headless `-p` without `--print-timeout` waits for background tasks to finish (no hidden 30-minute limit); when `--print-timeout` cuts a turn short, `agy` exits with code `3`, prints an `AGY_ERROR` line naming the terminated tasks, writes `[agy] print timeout after …` to stderr, and sets `.result.finished_reason` to `"print_timeout"`.
 
 Cost reference (read-only review of 3 small files, 2026-09-25): ~7 min, ~122 steps, ~642k tokens (3.4M cache-read) — a "small" review still burns far more than the smoke test because agy explores (git log/blame, generated api-client, runs lint/type-check/tests on its own).
