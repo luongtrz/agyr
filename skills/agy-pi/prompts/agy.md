@@ -1,5 +1,5 @@
 ---
-description: Delegate a well-scoped task to local `agy` CLI via `agy-task` or `agy-run`
+description: Delegate a task to local `agy` CLI via `agy-task` or `agy-run`
 argument-hint: "[task]"
 ---
 

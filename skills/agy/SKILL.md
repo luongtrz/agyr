@@ -1,6 +1,6 @@
 ---
 name: agy
-description: Delegate a well-scoped coding or read-only investigation task to the local `agy` CLI (a separate agent) to save Claude tokens. Implement tasks go through `agy-task run` (worktree, setup, scope check, compact summary; it runs no tests); read-only exploration through `agy-run`. Fits most coding, refactor, bug-hunting and investigation work, including multi-file tasks and goals that leave design details to agy (`gemini-helium-high` is a strong, reliable model); the orchestrator still reads the diff and runs the tests itself. agy runs with --dangerously-skip-permissions, so implement tasks run only in a dedicated git worktree and every prompt carries the HARD RULES block (agy-task adds it).
+description: Delegate a coding or read-only investigation task to the local `agy` CLI (a separate agent) to save Claude tokens. Implement tasks go through `agy-task run` (worktree, setup, scope check, compact summary; it runs no tests); read-only exploration through `agy-run`. Fits most coding, refactor, bug-hunting and investigation work, including multi-file tasks and goals that leave design details to agy (`gemini-helium-high` is a strong, reliable model); the orchestrator still reads the diff and runs the tests itself. agy runs with --dangerously-skip-permissions, so implement tasks run only in a dedicated git worktree and every prompt carries the HARD RULES block (agy-task adds it).
 ---
 
 # Delegate work to agy
