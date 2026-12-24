@@ -14,6 +14,7 @@
 #   AGY_BIN             agy binary (default agy)
 #   AGY_ACCT            agyr command (default: the file next to this script)
 #   AGY_RUN_POLL        seconds between two looks at the log (default 1)
+#   AGY_RUN_REPICK      0 = start on the account in use instead of choosing the best one (default 1)
 #   AGY_RUN_MAX_SWITCH  maximum number of account switches (default 10: the pool has about 9 accounts)
 #   AGY_RUN_MAX_PROMPT_BYTES  largest prompt file accepted (default from the platform layer: 129024 Linux, 30000 Windows)
 set -uo pipefail
@@ -69,14 +70,16 @@ Usage: agy-run --prompt FILE --add-dir DIR --log FILE.jsonl [--model M] [--conve
   --model M           model to use (default gemini-helium-high)
   --conversation ID   resume an earlier conversation instead of starting fresh
 
-agy runs with --dangerously-skip-permissions --output-format stream-json. It never runs on a locked
-account: if the active account is locked, it rotates with 'agyr next' first. As soon as the log shows "Individual quota
+agy runs with --dangerously-skip-permissions --output-format stream-json. Before it starts, agy-run switches to the account
+with the best weekly pace if that is clearly better than the one in use (see 'agyr help next'), and it never runs on a locked
+account. As soon as the log shows "Individual quota
 reached", agy is killed, the account gets a cooldown (from "Resets in ..."), agyr switches to the next ready account and
 the same conversation is resumed with --conversation <id>.
 
 Exit codes:   0 done | 1 agy failed otherwise | 2 bad arguments | 4 login error or no active account |
               5 whole pool out of quota | 6 switched accounts too many times
 Environment:  AGY_BIN | AGY_ACCT | AGY_RUN_POLL (seconds, default 1) | AGY_RUN_MAX_SWITCH (default 10) |
+              AGY_RUN_REPICK (0 = start on the account in use) | AGYR_MAX_AGE (see agyr help next) |
               AGY_RUN_MAX_PROMPT_BYTES (default 129024 on Linux, 30000 on Windows)
 See also:     agyr help
 EOF
@@ -123,13 +126,26 @@ fi
 CUR="$("$AGY_ACCT" active)" || die "agyr failed" 1
 [ -n "$CUR" ] || die "no active account; log in, then run: agyr save <name>" 4
 
+# Choose the account ('agyr claim'): the one with the best weekly pace, unless the account in use is about as good. It also
+# leaves a marker that keeps other runs from switching accounts until our agy has read its login; drop_mark removes it.
+MARK="${AGY_HOME:-$HOME/.gemini/antigravity-cli}/accounts/.starting.$$"
+CLAIM=(claim)
+if [ "${AGY_RUN_REPICK:-1}" = 0 ]; then CLAIM=(claim --keep); fi
+drop_mark() { rm -f "$MARK"; }
+trap drop_mark EXIT
+
 if "$AGY_ACCT" locked "$CUR"; then
   log "account '$CUR' is locked; rotating before the run"
-  if ! NEXT="$("$AGY_ACCT" next -v)"; then
-    die "every unlocked account is out of quota (conversation ${CONV:-none}); wait for a reset or log in to another account" 5
-  fi
-  "$AGY_ACCT" use "$NEXT" >&2 || die "could not switch to '$NEXT'" 1
+  NEXT="$("$AGY_ACCT" "${CLAIM[@]}" $$)"; rc=$?
+  [ "$rc" -ne 3 ] || die "every unlocked account is out of quota (conversation ${CONV:-none}); wait for a reset or log in to another account" 5
+  [ "$rc" -eq 0 ] || die "could not choose an account" 1
   CUR="$NEXT"
+elif NEXT="$("$AGY_ACCT" "${CLAIM[@]}" $$)"; then
+  [ "$NEXT" = "$CUR" ] || log "switched from '$CUR' to '$NEXT' before the run (set AGY_RUN_REPICK=0 to stay on the account in use)"
+  CUR="$NEXT"
+else
+  # every account is on cooldown, or the choice failed: try the account in use, a cooldown can be out of date
+  log "no better choice; starting on the account in use"
 fi
 
 ORIG_PROMPT="$(cat "$PROMPT_FILE")"
@@ -154,9 +170,11 @@ run_attempt() {
       --dangerously-skip-permissions --output-format stream-json >>"$LOG_FILE" 2>&1 &
   fi
   PID=$!
-  local chunk
+  local chunk t0=$SECONDS marked=1
   while kill -0 "$PID" 2>/dev/null; do
     chunk="$(tail -c +$((OFF + 1)) "$LOG_FILE")"
+    # the init event comes after agy has loaded its login: from here on other runs may switch accounts
+    if [ "$marked" = 1 ] && { [[ $'\n'"$chunk" == *$'\n{"event":"init"'* ]] || [ $((SECONDS - t0)) -ge 30 ]; }; then drop_mark; marked=0; fi
     if grep -qE "$QUOTA_RE" <<<"$chunk"; then stop_agy; return 10; fi
     if is_auth_error "$chunk"; then stop_agy; return 11; fi
     sleep "$POLL"
@@ -203,6 +221,7 @@ while :; do
   log "running on account '$CUR'${CONV:+ (resume $CONV)}"
   run_attempt "${ARGS[@]}"
   rc=$?
+  drop_mark
   id="$(conv_id_from_log)"
   [ -n "$id" ] && CONV="$id"
 
@@ -219,10 +238,10 @@ while :; do
 
   SWITCHES=$((SWITCHES + 1))
   [ "$SWITCHES" -le "$MAX_SWITCH" ] || die "switched accounts $MAX_SWITCH times, stopping" 6
-  if ! NEXT="$("$AGY_ACCT" next -v)"; then
-    die "whole pool is out of quota (conversation ${CONV:-none}); wait for a reset or log in to another account" 5
-  fi
-  "$AGY_ACCT" use "$NEXT" >&2 || die "could not switch to '$NEXT'" 1
+  # if another run has already moved on to a good account, this joins it instead of switching once more
+  NEXT="$("$AGY_ACCT" "${CLAIM[@]}" $$)"; rc=$?
+  [ "$rc" -ne 3 ] || die "whole pool is out of quota (conversation ${CONV:-none}); wait for a reset or log in to another account" 5
+  [ "$rc" -eq 0 ] || die "could not switch to another account" 1
   CUR="$NEXT"
 
   if [ -n "$CONV" ]; then

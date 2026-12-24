@@ -103,13 +103,13 @@ agyr list -c                  # print cached numbers without calling agy (fast)
 agyr list -w                  # show Gemini and Claude/GPT quotas, adapting to terminal width
 agyr list --claude            # show Claude/GPT quota in the standard layout if it fits
 agyr use <name>               # switch account
-agyr rotate                   # interactive agy ran out of quota: cool down current account + switch to ready account with soonest weekly reset
+agyr rotate                   # interactive agy ran out of quota: cool down current account + switch to the ready account with the best weekly pace
 agyr cooldown <name> 4h13m    # mark an account on cooldown manually (also accepts "… Resets in 4h13m27s")
 agyr clear <name>             # clear an account's cooldown
 agyr lock <name>              # exclude account from automatic rotation (agyr next / agy-run)
 agyr unlock <name>            # re-enable automatic rotation for account
 agyr locked [<name>]          # query locked accounts (list all, or exit 0 if <name> is locked)
-agyr next [-v]                # ready account whose weekly limit resets soonest (exit 3 if whole pool is on cooldown or locked); -v explains why on stderr
+agyr next [-v]                # ready account with the best weekly pace (exit 3 if whole pool is on cooldown or locked); -v explains why on stderr, --best may keep the one in use
 agyr active                   # print active account name
 agyr save <name>              # save current token as a slot
 agyr rename <old> <new>       # rename a slot (login, cooldown, and quota snapshot move with it); refuses if <new> exists
@@ -129,7 +129,7 @@ agyr help [command]           # overview, or detailed help for one command (`agy
 Exit `agy` (a running process keeps its old token in memory), then run:
 
 ```bash
-agyr rotate        # cool down current account (reads "Resets in …" from agy log) + switch to ready account with soonest weekly reset
+agyr rotate        # cool down current account (reads "Resets in …" from agy log) + switch to the ready account with the best weekly pace
 agyr -c            # reopen with the new account and continue the last conversation
 ```
 
@@ -221,7 +221,7 @@ agyr sort                      # sort agyr list by weekly reset time ascending (
 agyr sort --lock               # sort agyr list with unlocked accounts first, locked below (by weekly reset ascending)
 ```
 
-Customizes the row order in `agyr list` without affecting account rotation (`agyr next`). Rotation strictly follows weekly reset time regardless of UI ordering. With `agyr sort --lock`, newly locked, unlocked, or added accounts stay grouped with unlocked accounts on top and locked accounts at the bottom, each sorted by weekly reset time ascending.
+Customizes the row order in `agyr list` without affecting account rotation (`agyr next`). Rotation follows the weekly pace (see `agyr next` below) regardless of UI ordering. With `agyr sort --lock`, newly locked, unlocked, or added accounts stay grouped with unlocked accounts on top and locked accounts at the bottom, each sorted by weekly reset time ascending.
 
 ## Time zone
 
@@ -235,7 +235,14 @@ The same zone is used to read the timestamps of `agy`'s own log lines (which car
 
 To continue an existing conversation from the first attempt, pass `--conversation ID`: the first attempt runs `agy --conversation ID -p ...`, and any subsequent quota rotation continues resuming that same conversation.
 
-**Account selection (`agyr next`):** among ready accounts (not on cooldown and not locked), picks the one with the **soonest weekly reset time** from the last `agyr list` snapshot. Locked accounts are skipped entirely. Unmeasured accounts come last; ties break by name; the currently active account is only kept if no other account is ready.
+**Account selection (`agyr next`):** among ready accounts (not on cooldown and not locked), picks the one with the **best weekly pace**: weekly % left ÷ time left until the weekly reset (at least 5 hours).
+
+- **Why:** a full 5-hour window costs roughly a quarter of an account's week (about 27% in six measured pairs, 2026-12). Using up one account after the other leaves fewer and fewer accounts with a 5-hour window to work in. With equal reset times the pace rule uses the accounts evenly; with different reset times, quota that is about to expire still goes first. The total quota does not change.
+- **Order:** normal accounts, then accounts that are almost empty (5-hour ≤ 10% or weekly ≤ 3%, a task would stop halfway), then accounts without numbers or whose automatic measurement just failed. Ties break by name. A limit whose reset time has passed since the measurement counts as full.
+- **Fresh numbers:** `next`, `rotate` and `agy-run` first measure the ready accounts whose numbers are older than 15 minutes (`AGYR_MAX_AGE`; 0 tokens, about 10 s). Parallel runs share one measurement. Failures and a hanging `agy` (45 s) never block the choice. File backend only: on Windows a measurement swaps the shared login, so run `agyr list` yourself.
+- **Account in use:** `next` returns it only if no other account is ready. `next --best` keeps it unless another one's pace is at least 20% better.
+
+**Choice before every run:** `agy-run` applies the `--best` rule before it starts agy, not only after a 429, so it can switch away from the account you selected with `agyr use`. `AGY_RUN_REPICK=0` keeps the account in use as long as it is ready. After a 429, a run joins the account another run has already switched to if that one is still a good choice.
 
 The prompt file is handed to `agy` as one command-line argument (`-p`), which the OS caps (Linux: 128 KiB per argument; Windows: 32767 characters for the whole command line). `agy-run` therefore refuses a prompt file over 129024 bytes on Linux or 30000 bytes on Windows with exit `2`, before touching any account; override with `AGY_RUN_MAX_PROMPT_BYTES`. Put large context in a file under `--add-dir` and have the prompt tell `agy` to read it.
 
@@ -250,7 +257,9 @@ Multiple `agy-run` processes can run in parallel while sharing a single live tok
 - **Atomic file writes:** token files, slots, backups, and `state.json` are written to temporary files in the same directory and renamed into place.
 - **Identity-checked measurement write-back:** `agyr list` only writes a refreshed token back to a slot if its `refresh_token` still belongs to that same account.
 
-Remaining limitation: parallel `agy-run` processes still share one live token file, so if process B switches the active token between process A's `agyr use X` and `agy` reading the token file, a later cooldown in process A may be recorded against the wrong account name until the next `agyr list` reconciles the quota table.
+- **No switch while a run is starting (`accounts/.starting.<pid>`):** `agy` reads the login file once, about a second after it starts, and refreshes its token in memory afterwards. `agy-run` therefore chooses its account and leaves a marker in one locked step (`agyr claim`, internal) and removes the marker when the `init` event appears (30 s at most). While another run's marker exists, a starting run stays on the account in use if that is ready, and otherwise waits up to 20 s before switching.
+
+Remaining limitation: `agyr use`, `agyr rotate` or a manual login typed in that same second is not held back by the marker, so that run may use another account than it reports, and a later cooldown may be recorded against the wrong account until the next `agyr list`.
 
 ## `agy-task` (for AI agents)
 
@@ -341,6 +350,8 @@ Every `agy-task run` that reaches summary output appends a tab-separated row to 
 | `AGY_NOW` | current epoch | Test hook: override current time |
 | `AGYR_COLOR` | `auto` | `auto` (colored on TTY when `NO_COLOR` is unset), `always`, or `never` |
 | `AGYR_TEST_TIMEOUT` | `120` | Per-account timeout in seconds for `agyr test` |
+| `AGYR_MAX_AGE` | `900` | Seconds after which `next` / `rotate` / `agy-run` measure the quota again before choosing (`off` = never) |
+| `AGY_RUN_REPICK` | `1` | `0` = `agy-run` starts on the account in use instead of choosing the best one |
 | `AGY_RUN_MAX_SWITCH` | `10` | Maximum account switches per `agy-run` |
 | `AGY_RUN_POLL` | `1` | Poll interval in seconds for `agy-run` |
 | `AGY_RUN_MAX_PROMPT_BYTES` | `129024` (Linux), `30000` (Windows) | Largest prompt file `agy-run` accepts |

@@ -13,7 +13,7 @@ Rotate seamlessly between multiple Google accounts for `agy` (Antigravity CLI / 
 - **Official Binary, No Proxy**
   No reverse-engineered proxy server in the request path. `agyr` invokes the official `agy` binary directly with genuine client authentication, so Google sees the normal `agy` client.
 - **Seamless Auto-Rotation on 429**
-  Instantly detects 429 quota exhaustion, sets a precise cooldown based on Google's reset header, picks the ready account whose weekly limit resets soonest, and resumes the exact same conversation with `agy --conversation` without losing context.
+  Instantly detects 429 quota exhaustion, sets a precise cooldown based on Google's reset header, picks the ready account with the best weekly pace (% left / time left, so all accounts keep a usable 5-hour window), and resumes the exact same conversation with `agy --conversation` without losing context.
 
 ![Auto-rotation demo](docs/assets/auto-rotate-demo.svg)
 
@@ -103,7 +103,7 @@ agyr help [command]        # Detailed command documentation
 
 ### Automation & AI Agents
 
-- **`agy-run`**: Runs `agy` non-interactively with automatic 429 failover. When quota runs out, `agy-run` terminates the process immediately, sets account cooldown, switches to the next account whose weekly limit resets soonest, and resumes the exact same conversation.
+- **`agy-run`**: Runs `agy` non-interactively with automatic 429 failover. When quota runs out, `agy-run` terminates the process immediately, sets account cooldown, switches to the ready account with the best weekly pace, and resumes the exact same conversation.
 - **`agy-task`**: Orchestrates coding tasks in dedicated, isolated git worktrees for AI orchestrators (Claude Code, Antigravity, Gemini).
 
 ---
