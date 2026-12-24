@@ -28,7 +28,7 @@ eq "sort --lock stores .ui_sort=lock" "lock" "$(jq -r '.ui_sort' "$AGY_HOME/acco
 eq "sort --lock clears .ui_order" "null" "$(jq -r '.ui_order // "null"' "$AGY_HOME/accounts/state.json")"
 eq "list -c after sort --lock: unlocked (acc3 acc1) then locked (acc4 acc2)" "acc3 acc1 acc4 acc2" "$(order_of "$("$ACCT" list -c)")"
 eq "live list preserves sort --lock order" "acc3 acc1 acc4 acc2" "$(order_of "$("$ACCT" list 2>/dev/null)")"
-eq "agyr next unaffected by sort --lock (skips locked, picks soonest ready)" "acc3" "$("$ACCT" next)"
+eq "agyr next unaffected by sort --lock (skips locked, picks the best ready)" "acc3" "$("$ACCT" next)"
 
 # Locking or unlocking later dynamically updates the grouped order
 "$ACCT" lock acc3 >/dev/null

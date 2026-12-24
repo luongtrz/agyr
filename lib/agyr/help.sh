@@ -16,7 +16,7 @@ Commands:
   active                   Print the name of the account in use
   run [agy args]           Start agy with the selected account; plain 'agyr' / 'agyr -c' do the same
   rotate [time]            Interactive agy ran out of quota: cool this account down, switch to the next one
-  next [-v]                Print the ready account whose weekly limit resets soonest (what agy-run switches to)
+  next [-v]                Print the ready account with the best weekly pace: % left / time left (what agy-run switches to)
   cooldown <name> <time>   Mark an account as out of quota for a while
   clear <name>             Remove an account's cooldown
   lock <name>              Exclude an account from automatic rotation ('next'/'rotate')
@@ -208,13 +208,18 @@ With <name>: print nothing. Exit 0 if <name> is locked, 1 if not locked, 2 if th
 EOF
       ;;
     next) cat <<'EOF'
-Usage: agyr next [-v|--why]
+Usage: agyr next [-v|--why] [-b|--best]
 
-Print the account to switch to: among the ready accounts (those not on cooldown and not locked) the one whose weekly limit resets soonest, from
-the last measurement; this is the order 'agyr list' shows. Accounts never measured come last, ties are broken by name. The
-account in use is returned only when nothing else is ready. Locked accounts are skipped entirely. 'agy-run' and 'agyr rotate' use this to pick the next account,
-so keep the numbers fresh with 'agyr list'.
+Print the account to switch to: among the ready accounts (those not on cooldown and not locked) the one with the best weekly pace,
+that is weekly % left divided by the time left until the weekly reset. With equal reset times this uses the accounts evenly, so
+that all of them keep a usable 5-hour window until the end of the week; quota that is about to expire still goes first.
+Accounts with 10% or less of the 5-hour limit left (or 3% or less of the week) come after the others: a task would stop halfway.
+Accounts without numbers come last. Ties are broken by name. The account in use is returned only when nothing else is ready.
+This is not the row order of 'agyr list' (weekly reset time). 'agy-run' and 'agyr rotate' choose by the same rule.
+Fresh numbers: when a ready account's numbers are older than 15 minutes it is measured first (0 tokens, about 10 seconds; not on
+Windows, run 'agyr list' there). AGYR_MAX_AGE=<seconds> changes the limit, AGYR_MAX_AGE=off never measures.
 If every account is on cooldown or locked: print nothing, report on stderr which one resets first (if any), and exit 3.
+  -b, --best  also consider the account in use, and keep it unless another one's pace is at least 20% better (what agy-run does before a run)
   -v, --why   also say on stderr which account was chosen and why
 EOF
       ;;

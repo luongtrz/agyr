@@ -80,7 +80,7 @@ quota_fetch() {
   # terminal garbled (staircase newlines, no echo). The keyring bypass comes from the platform layer
   # (platforms/linux/platform.sh, platforms/windows/platform.sh).
   out="$(env HOME="$home" AGY_HOME="$agyhome" "${PLATFORM_ENV_KEYRING[@]}" \
-    "${PLATFORM_DETACH_WAIT[@]}" "$AGY_BIN" usage --json </dev/null 2>/dev/null |
+    "${PLATFORM_DETACH_WAIT[@]}" "${USAGE_CAP[@]}" "$AGY_BIN" usage --json </dev/null 2>/dev/null |
     grep '^{' | jq -r 'select(.status=="SUCCESS") | .response // empty' 2>/dev/null)" || true
   [ -n "$out" ] || return 1
   printf '%s\n' "$out"

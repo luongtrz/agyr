@@ -109,6 +109,7 @@ on_exit() {
   [ -z "$LIVE_TMP" ] || rm -rf "$LIVE_TMP"
   [ -z "$LIVE_SNAP" ] || rm -f "$LIVE_SNAP"
   rm -f "$ACCTS"/.snap.$$.* 2>/dev/null || true
+  measure_lock_release
   lock_release
   exit "$rc"
 }

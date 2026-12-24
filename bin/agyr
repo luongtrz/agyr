@@ -8,6 +8,7 @@
 #   AGY_TZ    timezone for displayed times and for times read from agy logs
 #             (default UTC-7, which is UTC+7 in POSIX notation)
 #   AGY_NOW   fake epoch for "now" (tests only; default date +%s)
+#   AGYR_MAX_AGE  seconds after which next / rotate / agy-run measure the quota again before choosing (default 900; off = never)
 #   AGYR_TMP_FREE_KB  fake free KB in temp dir (tests only; default read via df -Pk)
 #   AGYR_COLOR  auto (default) | always | never — colours in the list table
 set -euo pipefail
@@ -53,6 +54,7 @@ if [ "$BACKEND" = wincred ]; then TOKEN_WHERE="Credential Manager entry ${AGY_CR
 # newer of $TOKEN and $TOKEN_UNIFIED; with wincred it is an export of the Credential Manager entry into a private temp dir.
 LIVE="" LIVE_TMP="" LIVE_SNAP="" LOCK_HELD=0 RESTORE_KIND="" RESTORE_FILE=""
 LOCKDIR="$ACCTS/.swap.lock"
+MEASURE_LOCK="$ACCTS/.measure.lock" MEASURE_LOCK_HELD=0 # one automatic measurement at a time (refresh_stale)
 . "$SELF_DIR/../lib/agyr/login.sh" # also installs the EXIT / INT / TERM traps (on_exit)
 
 # Measure all slots ($@) and store snapshots; MEASURE_FAILED = names of the accounts that failed (space-separated).
@@ -63,6 +65,7 @@ MEASURE_NOSPACE=""
 # what measure_all runs per account: PROBE_FN <home> <agy home> <name> prints raw output, INGEST_FN <name> <raw> stores it
 # (default: the quota measurement; 'agyr test' swaps in a probe that also sends "Hi")
 PROBE_FN=quota_fetch INGEST_FN=quota_ingest TEST_DIR=""
+USAGE_CAP=() # time limit put in front of 'agy usage' by refresh_stale
 declare -A TEST_TRY=() TEST_SKIP=()
 
 . "$SELF_DIR/../lib/agyr/accounts.sh"
@@ -105,6 +108,7 @@ main() {
     unlock) cmd_unlock "$@" ;;
     locked) cmd_locked "$@" ;;
     next) cmd_next "$@" ;;
+    claim) cmd_claim "$@" ;; # internal: agy-run
     rotate) cmd_rotate "$@" ;;
     run) cmd_run "$@" ;;
     "") usage ;;

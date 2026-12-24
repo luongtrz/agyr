@@ -212,10 +212,6 @@ cmd_sort() {
   fi
 }
 
-# Print the account to switch to: among the READY accounts (no cooldown, not locked) the one whose weekly limit resets soonest, from the last
-# measurement (the same order 'agyr list' shows); accounts never measured come last, ties by name. The account in use is only
-# returned when nothing else is ready. Locked accounts are skipped entirely. If none is ready: exit 3 and report the earliest end of a cooldown
-# (or that accounts are on cooldown or locked).
 cmd_active() { need_jq; init_state; active_name; }
 
 cmd_backend() { echo "$BACKEND"; }

@@ -51,12 +51,12 @@ out="$("$ACCT" unlock acc2 2>&1)"; rc=$?
 eq "unlock already-unlocked -> exit 0" "0" "$rc"
 has "not locked message" "not locked" "$out"
 
-# next skips locked account (including when it has soonest weekly reset)
+# next skips locked account (including when it has the best pace)
 setup
 FAKE_WEEK_ORDER=1 "$ACCT" list >/dev/null 2>&1
-eq "next normally picks acc3 (soonest weekly reset)" "acc3" "$("$ACCT" next)"
+eq "next normally picks acc3 (best pace)" "acc3" "$("$ACCT" next)"
 "$ACCT" lock acc3 >/dev/null
-eq "next skips locked acc3 with soonest weekly reset" "acc2" "$("$ACCT" next)"
+eq "next skips locked acc3 with the best pace" "acc2" "$("$ACCT" next)"
 "$ACCT" lock acc2 >/dev/null
 eq "next falls back to active acc1 when others are locked" "acc1" "$("$ACCT" next)"
 

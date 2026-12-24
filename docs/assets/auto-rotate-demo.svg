@@ -108,7 +108,7 @@
 
     <!-- Step 4 -->
     <g class="s4">
-      <text x="24" y="174"><tspan class="txt-cyan">[agy-run]</tspan><tspan class="txt-base"> cooldown 'work-1' set to 4h13m20s; switching to </tspan><tspan class="txt-green">'work-2'</tspan><tspan class="txt-dim"> (weekly limit resets soonest)</tspan></text>
+      <text x="24" y="174"><tspan class="txt-cyan">[agy-run]</tspan><tspan class="txt-base"> cooldown 'work-1' set to 4h13m20s; switching to </tspan><tspan class="txt-green">'work-2'</tspan><tspan class="txt-dim"> (best weekly pace)</tspan></text>
     </g>
 
     <!-- Step 5 -->

@@ -3,16 +3,16 @@
 TEST_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$TEST_DIR/lib.sh"
 
-echo "== next: the ready account whose weekly limit resets soonest (what agy-run and rotate switch to)"
+echo "== next: the ready account with the best weekly pace, % left / time left (what agy-run and rotate switch to)"
 setup
-export FAKE_WEEK_ORDER=1 # weekly resets: acc3 first, then acc2, then acc1
+export FAKE_WEEK_ORDER=1 # weekly resets: acc3 first, then acc2, then acc1; weekly % left: 70, 60, 50
 "$ACCT" list >/dev/null 2>&1
-eq "next from acc1: acc3 (soonest weekly reset), not acc2 (name order)" "acc3" "$("$ACCT" next)"
+eq "next from acc1: acc3 (best pace), not acc2 (name order)" "acc3" "$("$ACCT" next)"
 "$ACCT" cooldown acc3 2h >/dev/null
-eq "next skips an account on cooldown even if its week resets first" "acc2" "$("$ACCT" next)"
+eq "next skips an account on cooldown even if its pace is the best" "acc2" "$("$ACCT" next)"
 "$ACCT" clear acc3 >/dev/null
 "$ACCT" use acc3 >/dev/null
-eq "next while acc3 is in use: the soonest OTHER account (acc2)" "acc2" "$("$ACCT" next)"
+eq "next while acc3 is in use: the best OTHER account (acc2)" "acc2" "$("$ACCT" next)"
 "$ACCT" use acc2 >/dev/null
 eq "next while acc2 is in use: acc3" "acc3" "$("$ACCT" next)"
 "$ACCT" use acc1 >/dev/null
@@ -29,8 +29,8 @@ export FAKE_WEEK_ORDER=1
 "$ACCT" list >/dev/null 2>&1
 out="$("$ACCT" next -v 2>"$T/why.err")"
 eq "next -v: stdout is only the name" "acc3" "$out"
-has "next -v: says which account and why" "next account 'acc3': weekly limit resets" "$(cat "$T/why.err")"
-has "next -v: says it is the soonest of the other ready accounts" "the soonest of the 2 other ready account(s)" "$(cat "$T/why.err")"
+has "next -v: says which account and why" "next account 'acc3': 70% of the week left, resets in" "$(cat "$T/why.err")"
+has "next -v: says it has the best pace" "the best pace of the 3 ready account(s)" "$(cat "$T/why.err")"
 "$ACCT" cooldown acc2 2h >/dev/null; "$ACCT" cooldown acc3 2h >/dev/null
 "$ACCT" next -v 2>&1 >/dev/null | grep -q "no other account is ready" && pass "next -v: says the one in use stays when nothing else is ready" || fail "next -v: says the one in use stays when nothing else is ready"
 out="$("$ACCT" next --why 2>/dev/null)"; eq "next --why is the same as -v" "acc1" "$out"
@@ -57,8 +57,8 @@ export FAKE_WEEK_ORDER=1
 "$ACCT" list >/dev/null 2>&1
 out="$("$ACCT" rotate 1h 2>&1)"; rc=$?
 eq "rotate: exit 0" "0" "$rc"
-has "rotate: switched to the soonest weekly reset (acc3)" "switched to account 'acc3'" "$out"
-has "rotate: explains the choice" "weekly limit resets" "$out"
+has "rotate: switched to the best pace (acc3)" "switched to account 'acc3'" "$out"
+has "rotate: explains the choice" "of the week left, resets in" "$out"
 eq "rotate: acc1 is on cooldown" "$((1000000 + 3600))" "$(cd_of acc1)"
 
 # agy-run uses it
@@ -67,12 +67,14 @@ export FAKE_WEEK_ORDER=1
 "$ACCT" list >/dev/null 2>&1
 : >"$FAKE_ARGS_LOG"
 export FAKE_QUOTA_TOKENS="tok-acc1"
+export AGY_RUN_REPICK=0 # start on acc1 although acc3 is better, to see the switch after the 429
 runit; rc=$?
+unset AGY_RUN_REPICK
 eq "agy-run: acc1 out of quota -> exit 0" "0" "$rc"
-has "agy-run: the second run uses acc3 (soonest weekly reset), not acc2" "tok-acc3|" "$(sed -n 2p "$FAKE_ARGS_LOG")"
-has "agy-run: its log says why" "next account 'acc3': weekly limit resets" "$(cat "$T/run.err")"
+has "agy-run: the second run uses acc3 (best pace), not acc2" "tok-acc3|" "$(sed -n 2p "$FAKE_ARGS_LOG")"
+has "agy-run: its log says why" "next account 'acc3': 70% of the week left" "$(cat "$T/run.err")"
 unset FAKE_QUOTA_TOKENS FAKE_WEEK_ORDER
-has "help next: describes the rule" "whose weekly limit resets soonest" "$("$ACCT" help next)"
+has "help next: describes the rule" "best weekly pace" "$("$ACCT" help next)"
 has "help next: mentions -v" "-v, --why" "$("$ACCT" help next)"
 
 exit 0
