@@ -23,6 +23,7 @@ Commands:
   unlock <name>            Re-enable automatic rotation for an account
   locked [<name>]          Query locked slots (list all, or exit 0 if <name> is locked)
   test [name...]           Send "Hi" to every account (uses a little real quota) to start each 5-hour window
+  auto5h [action]          Enable/manage automatic 5h renewal hook (on|off|status|run|schedule|uninstall)
   forget [-f|--force]      Drop the login in use locally, so 'agyr' asks for a new login (replaces 'rm <token file>')
   backend                  Print where the login lives: file (Linux) or wincred (Windows Credential Manager)
   help [command]           This overview, or the details of one command
@@ -297,6 +298,25 @@ EOF
 Usage: agyr help [<command>]
 
 Show the overview, or the details of one command. 'agyr <command> --help' works too.
+EOF
+      ;;
+    auto5h) cat <<'EOF'
+Usage: agyr auto5h [on|off|status|run|schedule|uninstall]
+
+Enable and manage the shared event-driven 5-hour window renewal hook (Linux systemd --user; no 60s polling).
+It reads reset timestamps from agyr (and codexr if installed) state.json files, schedules a one-shot timer 90s
+after each reset batch (slots within 5 minutes share one run), refreshes quota with 'list' (0 tokens) first, and
+runs 'agyr test' (Gemini only, including locked accounts) and 'codexr test' only when needed.
+
+Actions:
+  on, enable   (default) install ~/.local/bin/acct-reset-hook and systemd user units, enable watch/startup, arm timer
+  off, disable stop and disable all auto5h units
+  status       show live timer, unit states, per-account schedule, and recent log lines
+  run          run due checks now (supports --dry-run, --tool agyr|codexr)
+  schedule     recompute and arm the timer now (supports --dry-run, --force)
+  uninstall    disable and remove units, config, and ~/.local/bin/acct-reset-hook (keeps logs)
+
+Logs: ~/.local/state/acct-reset-hook/hook.log   Config: ~/.config/acct-reset-hook/paths.json
 EOF
       ;;
     *) echo "agyr: no such command '$1'" >&2; usage >&2; return 2 ;;

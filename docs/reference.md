@@ -36,6 +36,7 @@ The install scripts only create symlinks or wrappers; they never sign in or read
 ### Repository layout
 
 - `bin/`: the three entry-point commands (`agyr`, `agy-run`, `agy-task`), free of platform-specific code. `bin/agyr` resolves its real location with `readlink -f` before sourcing `../lib/agyr/`, so installed symlinks and Windows wrappers work from any current directory.
+- `auto5h/`: event-driven 5-hour renewal hook (`acct-reset-hook` and `README.md`) invoked by `agyr auto5h`.
 - `lib/agyr/`: sourced Bash modules: `common.sh` (state/time helpers), `login.sh` (live login and locks), `accounts.sh` (account commands), `rotation.sh` (`next`/`rotate` and ordering), `quota.sh` (measurement), `table.sh` (terminal formatting), `list.sh` (list/run), `test.sh` (test workflow/table), and `help.sh` (usage/help text).
 - `install.sh`: unified root installer (auto-detects OS via `uname -s`).
 - `platforms/linux/`: `platform.sh` (Linux invocation layer: keyring bypass, `setsid`) and `install.sh` (symlink installer).
@@ -118,6 +119,7 @@ agyr swapui <n1> <n2>         # swap UI display order of two accounts in agyr li
 agyr swapui --reset           # restore default weekly reset display order in agyr list
 agyr sort [--lock]            # sort agyr list by weekly reset ascending (--lock: unlocked first, locked below)
 agyr test [-w] [name...]      # send "Hi" to every account to start its 5-hour window (spends real quota; see below)
+agyr auto5h [action]          # enable/manage automatic 5h renewal hook (on|off|status|run|schedule|uninstall; Linux)
 agyr forget                   # drop current local login to sign in to another account; refuses if unsaved (-f to force)
 agyr                          # start agy with the selected account (replaces bare `agy`); agyr -c, agyr -p "..." also work
 agyr run [agy args]           # identical to `agyr [agy args]`; use when the first arg is a word, e.g. `agyr run models`
@@ -188,6 +190,27 @@ Each account has its quota measured (0 tokens), receives one `agy -p Hi` request
 - Without arguments, accounts on cooldown are skipped. Named accounts (`agyr test acct1 work`) are always tested. A locked account (`agyr lock`) is tested like any other, with or without names and with `-w`: the lock only keeps automatic rotation (`next`, `rotate`, `agy-run`) away from it.
 - Never touches the active login. Timed out after `AGYR_TEST_TIMEOUT` seconds (default 120).
 - Exit code: `0` if every tested account answered, `1` otherwise.
+
+## `agyr auto5h`: automatic 5-hour window renewal (Linux)
+
+```bash
+agyr auto5h              # enable (default): install ~/.local/bin/acct-reset-hook & systemd --user units, arm timer
+agyr auto5h status       # show live timer, unit states, per-account schedule, and recent log lines
+agyr auto5h run --dry-run
+agyr auto5h schedule     # recompute timer manually
+agyr auto5h off          # stop and disable all auto5h units
+agyr auto5h uninstall    # disable and remove units, config, and ~/.local/bin/acct-reset-hook (keeps logs)
+```
+
+`auto5h/acct-reset-hook` is an event-driven hook shared with `codexr` (no 60s polling):
+
+- Reads reset timestamps from `agyr` (`$AGY_HOME/accounts/state.json`) and `codexr` (`$CODEX_HOME/accounts/state.json`) and schedules a one-shot `acct-reset-hook.timer` `90s` (`ACCT_HOOK_GRACE`) after the next reset (`Persistent=true` catches up after sleep/reboot).
+- Clusters slots due within `5 minutes` (`ACCT_HOOK_BATCH_CLUSTER=300`) of the earliest due slot into one run.
+- Watches both `state.json` files via `acct-reset-hook-watch.path` (`PathChanged=`) and reconciles on user-manager start via `acct-reset-hook-startup.service` (`default.target`), blocking on `hook.lock` so events during a run are never dropped.
+- Refreshes quota via `list` (0 tokens) first, skips active `< 100%` windows, cooldowns, and exhausted weekly windows, then runs `agyr test` (Gemini only, never `-w`, including locked accounts) and `codexr test` inside file-backed output capture and a transient `systemd-run --user --scope` when available.
+- Requires a fresh post-test quota snapshot strictly after the pre-test `list` timestamp before marking a window started; applies exponential backoff (`15m → 4h` on failure, `30m → 4h` on non-advancing reset or still-exhausted weekly limit) and schedules a delayed retry if rearming the timer fails.
+- Writes paths to `~/.config/acct-reset-hook/paths.json` (preserving the other tool's entry) and logs to `~/.local/state/acct-reset-hook/hook.log`.
+- Requires Linux `systemd --user` and `python3` (Windows is unsupported). Override wrapper paths with `ACCT_HOOK_AGYR_BIN` / `ACCT_HOOK_CODEXR_BIN` (not `AGY_BIN` / `CODEXR_BIN`). See [auto5h/README.md](../auto5h/README.md).
 
 ## Deleting an account slot (`agyr del`, alias `rm`)
 

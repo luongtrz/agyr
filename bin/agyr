@@ -74,6 +74,7 @@ declare -A TEST_TRY=() TEST_SKIP=()
 . "$SELF_DIR/../lib/agyr/table.sh"
 . "$SELF_DIR/../lib/agyr/list.sh"
 . "$SELF_DIR/../lib/agyr/test.sh"
+. "$SELF_DIR/../lib/agyr/auto5h.sh"
 . "$SELF_DIR/../lib/agyr/help.sh"
 
 main() {
@@ -100,6 +101,7 @@ main() {
     del|rm) cmd_del "$@" ;;
     forget) cmd_forget "$@" ;;
     test) cmd_test "$@" ;;
+    auto5h) cmd_auto5h "$@" ;;
     list|ls) cmd_list "$@" ;;
     active) cmd_active "$@" ;;
     cooldown) cmd_cooldown "$@" ;;

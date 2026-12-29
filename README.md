@@ -97,6 +97,7 @@ agyr lock <name>           # Exclude account from automatic rotation (next/rotat
 agyr unlock <name>         # Re-enable automatic rotation for account
 agyr locked [<name>]       # Query locked accounts (list all, or test if <name> is locked)
 agyr test [name...]        # Send "Hi" to every account to start its 5-hour quota window
+agyr auto5h [action]       # Enable/manage event-driven 5h renewal hook (on|off|status|run|schedule|uninstall; Linux)
 agyr forget                # Clear local active login before signing in to a new account
 agyr help [command]        # Detailed command documentation
 ```
@@ -164,6 +165,7 @@ For complete setup instructions, see:
 ## Repository Layout
 
 - `bin/`: `agyr`, `agy-run`, `agy-task` executables.
+- `auto5h/`: Event-driven 5-hour renewal hook (`acct-reset-hook`, shared with `codexr` via `systemd --user`; see [auto5h/README.md](auto5h/README.md)).
 - `install.sh`: Unified installer (supports both local execution and `curl ... | bash` piping).
 - `platforms/linux/`: Linux platform backend (D-Bus keyring bypass, symlink installer).
 - `platforms/windows/`: Windows platform backend (`wincred`, Credential Manager helpers, Git Bash + `.cmd` wrappers).
